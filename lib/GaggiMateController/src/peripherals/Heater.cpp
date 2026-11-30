@@ -229,7 +229,9 @@ void Heater::updateLagCompensation() {
             setpointReached = true;
         updateGroupHead(now);
         predictor.setExtraLossWatts(setpointReached ? groupHead.getUptakeWatts() : 0.0f);
-        predictor.update(dt, output / TUNER_OUTPUT_SPAN, flowing ? flow : 0.0f, temperature, setpoint);
+        // No valve state known: count the water as through the valve, as before.
+        const bool throughValve = valveStatus == nullptr || *valveStatus != 0;
+        predictor.update(dt, output / TUNER_OUTPUT_SPAN, flowing ? flow : 0.0f, temperature, setpoint, throughValve);
     }
     controlTemperature = temperature + predictor.getCorrection();
 }

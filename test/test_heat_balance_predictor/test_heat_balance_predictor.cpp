@@ -150,6 +150,35 @@ void test_flush_correction_scales_with_inlet_temperature() {
 
 // Holding temperature, the learned loss converges to the holding power, so the steady correction → 0 and the
 // PID still settles the real sensor on setpoint.
+// The valve dumps the group's water as a shot or flush ends; flow with the valve shut (steam pump assist, a boiler
+// refill) stops without a dump, so it mustn't count one.
+void test_valve_dump_only_after_flow_through_the_valve() {
+    const auto afterStop = [](bool throughValve) {
+        HeatBalancePredictor p;
+        p.configure(1100.0f, 0.6f, 20.0f);
+        p.setValveDump(15.0f);
+        for (int i = 0; i < 3; ++i)
+            p.update(1.0f, 0.0f, 0.4f, 130.0f, 130.0f, throughValve);
+        p.update(1.0f, 0.0f, 0.0f, 130.0f, 130.0f);
+        return p.getCorrection();
+    };
+    const float capacity = 1100.0f / 0.6f;
+    const float flowOnly = -3.0f * 0.4f * 4.18f * (130.0f - 23.0f) / capacity;
+    const float dump = -15.0f * 4.18f * (130.0f - 23.0f) / capacity;
+    TEST_ASSERT_FLOAT_WITHIN(0.05f, flowOnly + dump, afterStop(true));
+    TEST_ASSERT_FLOAT_WITHIN(0.05f, flowOnly, afterStop(false));
+
+    // A shot followed straight away by pump assist, with no step of no flow between them: the shot's dump still counts.
+    HeatBalancePredictor p;
+    p.configure(1100.0f, 0.6f, 20.0f);
+    p.setValveDump(15.0f);
+    for (int i = 0; i < 3; ++i)
+        p.update(1.0f, 0.0f, 0.4f, 130.0f, 130.0f, true);
+    p.update(1.0f, 0.0f, 0.4f, 130.0f, 130.0f, false);
+    const float assistAfterShot = -4.0f * 0.4f * 4.18f * (130.0f - 23.0f) / capacity;
+    TEST_ASSERT_FLOAT_WITHIN(0.05f, assistAfterShot + dump, p.getCorrection());
+}
+
 void test_steady_state_correction_converges_to_zero() {
     HeatBalancePredictor p;
     p.configure(1100.0f, 0.6f, 20.0f);
@@ -868,6 +897,7 @@ int main(int argc, char **argv) {
     RUN_TEST(test_correction_decays_after_heater_off);
     RUN_TEST(test_flush_gives_immediate_negative_correction);
     RUN_TEST(test_flush_correction_scales_with_inlet_temperature);
+    RUN_TEST(test_valve_dump_only_after_flow_through_the_valve);
     RUN_TEST(test_water_delay_drains_flush_sooner);
     RUN_TEST(test_water_delay_leaves_heater_delay_alone);
     RUN_TEST(test_steady_state_correction_converges_to_zero);

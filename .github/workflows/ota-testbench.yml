@@ -1,7 +1,24 @@
 name: OTA test bench
+# La Simona: on its own only for changes to the OTA code and its tests (Actions limit for forks, 2026-11-25); Fork
+# Release still runs it on every release through workflow_call.
 on:
   push:
+    branches: ["**"]
+    paths:
+      - "lib/OTA/**"
+      - "test/test_ota_*/**"
+      - "test/ota_common/**"
+      - "scripts/ota_testbench.sh"
+      - "platformio.ini"
+      - ".github/workflows/ota-testbench.yml"
   pull_request:
+    paths:
+      - "lib/OTA/**"
+      - "test/test_ota_*/**"
+      - "test/ota_common/**"
+      - "scripts/ota_testbench.sh"
+      - "platformio.ini"
+      - ".github/workflows/ota-testbench.yml"
   workflow_call:
 
 permissions:

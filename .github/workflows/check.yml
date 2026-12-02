@@ -1,4 +1,19 @@
-on: [push, pull_request]
+# La Simona: branch pushes and PRs that touch the analysed code only, to stay under GitHub's Actions limit for forks
+# (Actions were switched off on the fork for usage on 2026-11-25). No tag runs: the commit was checked on its branch.
+on:
+  push:
+    branches: ["**"]
+    paths:
+      - "src/**"
+      - "lib/**"
+      - "platformio.ini"
+      - ".github/workflows/check.yml"
+  pull_request:
+    paths:
+      - "src/**"
+      - "lib/**"
+      - "platformio.ini"
+      - ".github/workflows/check.yml"
 
 jobs:
   test:

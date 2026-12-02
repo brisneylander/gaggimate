@@ -1810,7 +1810,8 @@ flush_to_target::Plan Controller::flushToTarget() {
     flush_to_target::Plan plan = flush_to_target::plan(
         getCurrentTemp(), target, static_cast<float>(settings.getTemperatureOffset()), settings.getModelHeaterW(),
         settings.getModelHeatRate(), getTankTempC(), coeffs[0], settings.getModelLossW(), flushTargetHoldS(),
-        settings.getFlushTargetFactor() > 0.0f ? settings.getFlushTargetFactor() : 1.0f, settings.getValveDumpMl());
+        settings.getFlushTargetFactor() > 0.0f ? settings.getFlushTargetFactor() : 1.0f, settings.getValveDumpMl(),
+        refilledMl(coeffs[0]));
     if (plan.reason == nullptr && mode != MODE_BREW)
         plan.reason = "only in Brew mode";
     if (plan.reason == nullptr && isActive())
@@ -1835,6 +1836,24 @@ flush_to_target::Plan Controller::flushToTarget() {
         plan.ml = plan.seconds = 0.0f;
     }
     return plan;
+}
+
+void Controller::noteBoilerRefill(float seconds) {
+    boilerRefillS = std::max(seconds, 0.0f);
+    boilerRefillEndMs = millis() + static_cast<unsigned long>(boilerRefillS * 1000.0f);
+    if (boilerRefillEndMs == 0)
+        boilerRefillEndMs = 1;
+}
+
+float Controller::refilledMl(float flowMlPerS) const {
+    if (boilerRefillEndMs == 0 || !(boilerRefillS > 0.0f) || !(flowMlPerS > 0.0f) || !std::isfinite(flowMlPerS))
+        return 0.0f;
+    const float settleS = std::max(REFILL_SETTLE_MIN_S, settings.getWaterDeadTimeS() + settings.getSensorDeadTimeS());
+    const long sinceEndMs = static_cast<long>(millis() - boilerRefillEndMs);
+    if (sinceEndMs > static_cast<long>(settleS * 1000.0f))
+        return 0.0f; // the reading has caught up with the refill
+    // Still running counts in full too: flushToTarget() refuses while it runs, but this keeps the sum honest.
+    return boilerRefillS * flowMlPerS;
 }
 
 bool Controller::startFlush(float duration) {

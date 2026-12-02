@@ -159,6 +159,8 @@ class Controller {
     void onFlushToTarget();                    // double tap on the touch start button, see the definition
     // Flush just enough tank water to bring the boiler back to its target; reason is set if it didn't start.
     flush_to_target::Plan flushToTarget();
+    // The boiler-fill plugin pumped fresh water into the boiler for this long, ending now + seconds (see refilledMl()).
+    void noteBoilerRefill(float seconds);
     // Tank water temperature for the heater and flush to target: the estimate (TankTemperature.h) when a fill
     // temperature is set, otherwise the fixed setting (0 = 23 °C).
     float getTankTempC() const { return tank.isEnabled() ? std::round(tank.get()) : settings.getInletTempC(); }
@@ -358,6 +360,14 @@ class Controller {
     }
     static constexpr unsigned long TANK_UPDATE_MS = 10000;
     unsigned long flushToTargetHoldUntil = 0;
+    // The last boiler-fill refill: when it ends and how long the pump ran. Its cold water takes part of a surplus the
+    // lagging thermocouple still shows, so flushToTarget() counts it until its effect has reached the sensor: the water
+    // dead time plus the sensor lag after it (~40 s on a Silvia; the refill's own volume is uncertain, and a flush
+    // sized too small leaves the boiler above target, where another press finishes the job).
+    unsigned long boilerRefillEndMs = 0;
+    float boilerRefillS = 0.0f;
+    static constexpr float REFILL_SETTLE_MIN_S = 40.0f;
+    float refilledMl(float flowMlPerS) const;
     StrayFlowGuard strayFlowGuard; // see StrayFlowGuard.h
     String autotuneSuggestedPid;
     float lastAutotuneHeatRate = 0.0f, lastAutotuneDeadTimeS = 0.0f;

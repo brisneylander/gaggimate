@@ -89,6 +89,19 @@ void test_unlearned_loss_uses_default_fraction() {
     TEST_ASSERT_EQUAL_FLOAT(five.ml, dflt.ml);
 }
 
+// The boiler-fill plugin's refill after steaming has already drawn cold water in: the flush takes that much less.
+void test_refill_already_drawn_reduces_the_flush() {
+    const auto none = flush_to_target::plan(106.5f, 93.0f, OFFSET, W, RATE, TANK, FLOW, 37.0f, 30.0f, REAL, DUMP);
+    const auto refill = flush_to_target::plan(106.5f, 93.0f, OFFSET, W, RATE, TANK, FLOW, 37.0f, 30.0f, REAL, DUMP, 20.0f);
+    TEST_ASSERT_NULL(refill.reason);
+    // Each refill ml took the same heat as a flushed ml, so ~20 ml less pumped (a touch more: less loss in a shorter flush).
+    TEST_ASSERT_FLOAT_WITHIN(1.0f, none.ml - 20.0f, refill.ml);
+    // A refill bigger than the surplus: nothing left to flush.
+    const auto covered = flush_to_target::plan(95.0f, 93.0f, OFFSET, W, RATE, TANK, FLOW, 37.0f, 30.0f, REAL, DUMP, 200.0f);
+    TEST_ASSERT_NOT_NULL(covered.reason);
+    TEST_ASSERT_EQUAL_FLOAT(0.0f, covered.seconds);
+}
+
 int main(int argc, char **argv) {
     UNITY_BEGIN();
     RUN_TEST(test_two_degrees_over_needs_a_short_flush);
@@ -99,5 +112,6 @@ int main(int argc, char **argv) {
     RUN_TEST(test_refuses_when_not_needed_or_not_configured);
     RUN_TEST(test_standing_loss_reduces_the_flush);
     RUN_TEST(test_unlearned_loss_uses_default_fraction);
+    RUN_TEST(test_refill_already_drawn_reduces_the_flush);
     return UNITY_END();
 }

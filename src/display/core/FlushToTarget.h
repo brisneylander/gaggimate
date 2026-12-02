@@ -37,9 +37,11 @@ struct Plan {
 // the heater); holdS: how long the heater stays off after the flush. The boiler keeps losing heat through the flush and
 // the hold, so that much less needs flushing (the second bench run undershot by ~2 °C without it). realised: the share
 // of the surplus to take off (above); valveDumpMl: water the valve dumps as the flush ends, so the pump runs that much
-// less.
+// less. refilledMl: fresh water already pumped into the boiler whose cooling the sensor hasn't shown yet (the boiler-fill
+// plugin's refill after steaming): it has taken its share of the surplus, so the flush draws that much less.
 inline Plan plan(float shownTemp, float shownTarget, float offset, float heaterW, float heatRate, float inletTemp,
-                 float flowMlPerS, float lossW = 0.0f, float holdS = 0.0f, float realised = 1.0f, float valveDumpMl = 0.0f) {
+                 float flowMlPerS, float lossW = 0.0f, float holdS = 0.0f, float realised = 1.0f, float valveDumpMl = 0.0f,
+                 float refilledMl = 0.0f) {
     Plan p;
     if (!(heaterW > 0.0f) || !(heatRate > 0.0f)) {
         p.reason = "set heater power and heat-up rate first";
@@ -64,7 +66,11 @@ inline Plan plan(float shownTemp, float shownTarget, float offset, float heaterW
     }
     const float capacity = heaterW / heatRate; // J/°C
     const float loss = lossW > 0.0f ? lossW : DEFAULT_LOSS_FRACTION * heaterW;
-    const float surplusJ = surplus * (realised > 0.0f ? realised : 1.0f) * capacity;
+    const float surplusJ = surplus * (realised > 0.0f ? realised : 1.0f) * capacity - std::max(refilledMl, 0.0f) * perMl;
+    if (surplusJ <= 0.0f) {
+        p.reason = "the boiler refill already covers it";
+        return p;
+    }
     // The loss runs over the flush itself too, which depends on the volume: two passes converge.
     const auto pumpSeconds = [&](float s) {
         const float totalMl = std::max(surplusJ - loss * (s + std::max(holdS, 0.0f)), 0.0f) / perMl;

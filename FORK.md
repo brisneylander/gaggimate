@@ -10,7 +10,7 @@ firmware over Wi-Fi while staying in sync with upstream.
 | -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `src/display/plugins/WebUIPlugin.h`                | `RELEASE_URL` points at this fork's releases, so OTA updates come from here.                                                                                                                                                                                                                                                                          |
 | `.github/workflows/fork-release.yml`               | Fork-only copy of `build.yml`: builds the firmware on `v*-lasimona*` tags and publishes a GitHub release here. It leaves out the steps that upload to the official update server.                                                                                                                                                                     |
-| `.github/workflows/fork-nightly.yml`               | Same build once a day if `master` has moved (3 am Brisbane), published as the `nightly` pre-release for the Nightly update channel.                                                                                                                                                                                                                   |
+| `.github/workflows/fork-nightly.yml`               | Switched off: the fork publishes no Nightly builds (Actions limit for forks), so use the Stable channel. Kept for a one-off test build: **Actions → Fork Nightly → Enable workflow**, then **Run workflow**.                                                                                                                                          |
 | `.github/workflows/check.yml`, `ota-testbench.yml` | Upstream's files with narrower triggers: branch pushes and PRs that touch the code each one checks (no tag runs), to stay under GitHub's Actions limit for forks. GitHub switched Actions off on the fork for usage on 2026-11-25. Fork Release still runs the OTA test bench on every release. Keep the triggers when merging upstream.              |
 | `site/`, `.github/workflows/fork-pages.yml`        | The fork's front page, published to GitHub Pages at https://brisneylander.github.io/gaggimate/ on pushes that change it.                                                                                                                                                                                                                              |
 | Boiler control                                     | Lag compensation, flush to target (after steaming, change to Brew and double-tap Start), tank estimate, heater safety layer, machine profiles and the Tune this machine routine: goal, bench observations and how the code addresses them in [docs/boiler-control.md](docs/boiler-control.md); bench data and open items in [ROADMAP.md](ROADMAP.md). |
@@ -46,7 +46,7 @@ and leaves this fork's boiler control switched off.
 ```sh
 pip install esptool
 python3 scripts/flash.py            # latest La Simona release: display, then the controller
-python3 scripts/flash.py --nightly  # the nightly pre-release instead
+python3 scripts/flash.py --nightly  # the nightly pre-release instead (only when a test build is up)
 ```
 
 Without a checkout, save
@@ -58,7 +58,7 @@ name the boards (`display`, `headless`, `controller`), `--tag v1.9.0-lasimona009
 files already downloaded and `--dry-run` to print the esptool commands. If a board won't connect, hold BOOT while
 plugging it in.
 
-After that, pick **Stable** or **Nightly** under **Settings → System & Updates** and updates arrive over Wi-Fi.
+After that, pick **Stable** under **Settings → System & Updates** and updates arrive over Wi-Fi.
 
 ## Releasing a build
 
@@ -78,10 +78,11 @@ GaggiMate plus this fork's changes. (Before 2026-11-01 they were Thermal Tune 1�
    and _Update Display_. The display checks for updates every 30 min, or straight away
    after _Save Channel & Refresh_.
 
-**Stable** installs this fork's tagged releases. **Nightly** installs the head of `la-simona`: the
-**Fork Nightly** workflow (`.github/workflows/fork-nightly.yml`) rebuilds the `nightly` pre-release once a day
-at 3 am Brisbane time, only if the branch has moved; **Actions → Fork Nightly → Run workflow** builds it now. Building
-on every push tripped GitHub's Actions limit for forks (2026-10-30). A head build reports e.g.
+**Stable** installs this fork's tagged releases; use it. **Nightly** installs whatever the `nightly` pre-release holds,
+and the fork no longer publishes nightly builds: the **Fork Nightly** workflow (`.github/workflows/fork-nightly.yml`)
+is switched off, because building on every push tripped GitHub's Actions limit for forks (2026-10-30) and Actions were
+switched off on the fork for usage on 2026-11-25. The `nightly` pre-release is only ever a one-off test build (enable
+the workflow and run it by hand). A head build reports e.g.
 `v1.9.0-lasimona001-3-g6bb7704`, newer than lasimona001 and older than lasimona002, so going back to Stable picks up
 the next release. **Upstream** installs the official GaggiMate release, even an older one (see below).
 

@@ -385,10 +385,10 @@ export function SystemTab() {
             </div>
             <div className='text-xs opacity-70'>
               <Trans>
-                Stable installs this fork's releases and Nightly its latest build. To go back to the
-                official GaggiMate firmware at any time, choose Upstream, save, then update the
-                controller and the display: no USB cable needed, even if the official release is
-                older.
+                Stable installs this fork's releases; use it, as the fork doesn't publish Nightly
+                builds. To go back to the official GaggiMate firmware at any time, choose Upstream,
+                save, then update the controller and the display: no USB cable needed, even if the
+                official release is older.
               </Trans>
             </div>
             {formData.channel === 'upstream' && (

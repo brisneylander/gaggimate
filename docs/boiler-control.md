@@ -328,6 +328,9 @@ See [ROADMAP.md](../ROADMAP.md): calibrating the tank estimate, the Silvia's ste
 machine profiles into upstream's new setup wizard, and fixing shots that skip their fill phase when pressure is still
 trapped in the boiler from the shot before.
 
+Proposed next: [water at the target temperature while the group head warms up](group-head-warm-up.md), lifting the
+boiler a little while the group head is still cold. It needs one measurement first, and help with it is welcome.
+
 ---
 
-_Last updated 18 November 2026._
+_Last updated 3 December 2026._

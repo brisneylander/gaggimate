@@ -324,9 +324,8 @@ its hardware settings before a flush starts.
 
 ## Still to do
 
-See [ROADMAP.md](../ROADMAP.md): calibrating the tank estimate, the Silvia's steam switch wiring, fitting the fork's
-machine profiles into upstream's new setup wizard, and fixing shots that skip their fill phase when pressure is still
-trapped in the boiler from the shot before.
+See [ROADMAP.md](../ROADMAP.md): calibrating the tank estimate, the Silvia's steam switch wiring, and fitting the fork's
+machine profiles into upstream's new setup wizard.
 
 Proposed next: [water at the target temperature while the group head warms up](group-head-warm-up.md), lifting the
 boiler a little while the group head is still cold. It needs one measurement first, and help with it is welcome.

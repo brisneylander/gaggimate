@@ -132,6 +132,7 @@ message HeaterSettings {
     float safety_no_rise_steam_s = 40; // heater safety: the same at steam setpoints (s), 0 = 300
     float group_heat_capacity = 41;    // group head estimate: heat capacity (J/degC), 0 = off (GroupHeadEstimate.h)
     float group_coupling = 42;         // group head estimate: water to group head coupling (W/degC)
+    float integral_hold_s = 43;        // integral pause after water stops (s), 0 = sensor_dead_time_s
 }
 
 message MachineHardwareSettings {

@@ -1,6 +1,7 @@
 #include "Heater.h"
 #include "HeatUpBoost.h"
 #include "HeaterCoordinator.h"
+#include "LagCompensationLimits.h"
 #include <Arduino.h>
 #include <algorithm>
 #include <cmath>
@@ -142,12 +143,13 @@ void Heater::setFeedforwardScale(float combinedKff) {
 
 void Heater::setLagCompensation(float derivativeFilterS, float integralZoneC, float sensorDeadTimeS, float modelHeaterW,
                                 float modelHeatRate, float modelLossW, float inletTempC, float waterDeadTimeS, float valveDumpMl,
-                                float noRiseBrewS, float noRiseSteamS, float groupHeatCapacity, float groupCoupling) {
+                                float noRiseBrewS, float noRiseSteamS, float groupHeatCapacity, float groupCoupling,
+                                float integralHoldS) {
     std::lock_guard<std::mutex> lock(lagMutex);
     simplePid->setDerivativeFilterTime(derivativeFilterS);
     simplePid->setIntegralZone(integralZoneC);
     integralZoneActive = integralZoneC > 0.0f;
-    integralHoldTailMs = sensorDeadTimeS > 0.0f ? static_cast<uint32_t>(sensorDeadTimeS * 1000.0f) : 0;
+    integralHoldTailMs = static_cast<uint32_t>(lag_limits::integralHoldTailMs(integralHoldS, sensorDeadTimeS));
     if (!integralZoneActive)
         simplePid->setIntegralHold(false);
     // The water a flush or shot draws in replaces boiler water; at 40 °C instead of the assumed 23 °C it takes ~30 %
@@ -160,10 +162,10 @@ void Heater::setLagCompensation(float derivativeFilterS, float integralZoneC, fl
     groupHead.configure(groupHeatCapacity, groupCoupling,
                         predictor.getLossWatts() / HeatBalancePredictor::LOSS_REFERENCE_DELTA_C);
     ESP_LOGI(LOG_TAG,
-             "Lag compensation: D filter %.1fs, I zone %.2f°C, dead time %.1fs, predictor %s (%.0fW, %.3f°C/s, water %.1fs), "
-             "inlet %.1f°C",
-             derivativeFilterS, integralZoneC, sensorDeadTimeS, predictor.isEnabled() ? "on" : "off", modelHeaterW, modelHeatRate,
-             predictor.getWaterDeadTime(), incomingWaterTemp);
+             "Lag compensation: D filter %.1fs, I zone %.2f°C (pause %.1fs after flow), dead time %.1fs, predictor %s (%.0fW, "
+             "%.3f°C/s, water %.1fs), inlet %.1f°C",
+             derivativeFilterS, integralZoneC, integralHoldTailMs / 1000.0f, sensorDeadTimeS,
+             predictor.isEnabled() ? "on" : "off", modelHeaterW, modelHeatRate, predictor.getWaterDeadTime(), incomingWaterTemp);
 }
 
 // Advances the group head estimate to now (call with lagMutex held). Its loss to the room is the predictor's learned

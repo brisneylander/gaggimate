@@ -15,6 +15,7 @@ import { BUILT_IN_PROFILES, profileInUse } from './machineProfiles.js';
 const FIELDS = [
   { key: 'derivativeFilterS', unit: 's', min: 0.5, max: 10 },
   { key: 'integralZone', unit: '°C', min: 0.5, max: 5 },
+  { key: 'integralHoldS', unit: 's', min: 1, max: 60 },
   { key: 'sensorDeadTimeS', unit: 's', min: 2, max: 60 },
   { key: 'waterDeadTimeS', unit: 's', min: 1, max: 60 },
   { key: 'modelHeaterW', unit: 'W', min: 200, max: 2500 },
@@ -62,6 +63,7 @@ export function LagCompensationSection({ formData, onChange, setField }) {
   const labels = {
     derivativeFilterS: t`Derivative filter`,
     integralZone: t`Integral zone`,
+    integralHoldS: t`Integral pause after flow`,
     sensorDeadTimeS: t`Sensor dead time`,
     waterDeadTimeS: t`Water dead time`,
     modelHeaterW: t`Heater power`,
@@ -80,7 +82,8 @@ export function LagCompensationSection({ formData, onChange, setField }) {
   };
   const help = {
     derivativeFilterS: t`Smooths the D term so thermocouple steps don't switch the heater. Try 2 s; long filters delay its braking.`,
-    integralZone: t`Integral only runs within this distance of the target, and pauses while water flows and for the dead time after. Try 1.5 °C.`,
+    integralZone: t`Integral only runs within this distance of the target, and pauses while water flows and for the integral pause after. Try 1.5 °C.`,
+    integralHoldS: t`How long the integral stays paused after water stops flowing. Shorter recovers from a shot faster; too short can overshoot. 0 uses the sensor dead time.`,
     sensorDeadTimeS: t`Delay from heater on to the temperature starting to rise.`,
     waterDeadTimeS: t`Time from water starting to flow until the temperature has dropped about half way; often shorter than the heater's (about 12 s on a Silvia). 0 uses the sensor dead time.`,
     modelHeaterW: t`Element power, e.g. 1100 W for a 230 V Rancilio Silvia.`,
@@ -100,7 +103,8 @@ export function LagCompensationSection({ formData, onChange, setField }) {
   // What each advanced setting does, on hover (or tap: the icon takes focus) beside its label.
   const tips = {
     derivativeFilterS: t`Smooths the D term (the part reacting to how fast the temperature changes) so the thermocouple's 0.25 °C steps don't flick the heater between 0 and 100 %. Longer calms it more but brakes a real rise later.`,
-    integralZone: t`The integral (the slow, building correction) only runs within this distance of the target, and pauses while water flows and for the dead time after, so a flush dip can't wind it up into an overshoot.`,
+    integralZone: t`The integral (the slow, building correction) only runs within this distance of the target, and pauses while water flows and for the integral pause after, so a flush dip can't wind it up into an overshoot.`,
+    integralHoldS: t`After a flush or shot the sensor only shows the real effect about one dead time later, so the integral waits that long before correcting. A shorter pause lets it help pull the boiler back sooner, at the risk of learning a dip that's already being corrected. 0 waits the sensor dead time.`,
     valveDumpMl: t`Water the 3-way valve releases into the drip tray each time a flush or shot ends. It leaves the boiler too, so it's counted as cold water drawn in. Tune this machine measures it from the drip tray weight.`,
     groupHeatCapacity: t`After a cold start the brass group head keeps soaking up heat for about 10 minutes after the boiler first reaches its target, so the boiler sagged 2-3.5 °C below it. The controller tracks the group head's temperature and counts that heat, so it keeps heating through the sag. Fitted to logged warm-ups.`,
     groupCoupling: t`How quickly the group head takes heat from the boiler water. Together with the heat capacity: a big, slowly coupled group head soaks up heat for longer.`,
@@ -185,7 +189,7 @@ export function LagCompensationSection({ formData, onChange, setField }) {
     : 0;
   // Advanced, in groups (only the fields shown above, in this order).
   const ADVANCED_GROUPS = [
-    { title: t`PID`, keys: ['derivativeFilterS', 'integralZone'] },
+    { title: t`PID`, keys: ['derivativeFilterS', 'integralZone', 'integralHoldS'] },
     { title: t`Flush to target`, keys: ['valveDumpMl', 'flushTargetFactor', 'flushTargetHoldS'] },
     { title: t`Warm-up`, keys: ['groupHeatCapacity', 'groupCoupling'] },
     { title: t`Tank model`, keys: ['tankRiseC', 'tankWarmMin', 'inletTempC'] },

@@ -54,7 +54,7 @@ class Heater {
     // Lag compensation; every value <= 0 keeps the legacy behaviour for that part.
     //   derivativeFilterS: low-pass time constant on the D term
     //   integralZoneC: integrate only within this |error| band, and pause the integral while water flows
-    //                  and for sensorDeadTimeS afterwards
+    //                  and for integralHoldS afterwards (<= 0: sensorDeadTimeS)
     //   sensorDeadTimeS: delay from heater power to the sensor reacting
     //   modelHeaterW / modelHeatRate (°C/s at full power), with sensorDeadTimeS: heat-balance predictor;
     //                  the PID then runs on measured + not-yet-seen temperature change
@@ -64,7 +64,7 @@ class Heater {
     void setLagCompensation(float derivativeFilterS, float integralZoneC, float sensorDeadTimeS, float modelHeaterW,
                             float modelHeatRate, float modelLossW = 0.0f, float inletTempC = 0.0f, float waterDeadTimeS = 0.0f,
                             float valveDumpMl = 0.0f, float noRiseBrewS = 0.0f, float noRiseSteamS = 0.0f,
-                            float groupHeatCapacity = 0.0f, float groupCoupling = 0.0f);
+                            float groupHeatCapacity = 0.0f, float groupCoupling = 0.0f, float integralHoldS = 0.0f);
     float getControlTemperature() const { return controlTemperature; }
     // Predictor's learned standing loss (W), 0 while the predictor is off.
     float getLearnedLossWatts();

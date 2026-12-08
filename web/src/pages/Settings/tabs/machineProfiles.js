@@ -13,6 +13,7 @@ export const PROFILE_FIELDS = {
   waterDeadTimeS: { min: 1, max: 60 },
   derivativeFilterS: { min: 0.5, max: 10 },
   integralZone: { min: 0.5, max: 5 },
+  integralHoldS: { min: 1, max: 60 },
   valveDumpMl: { min: 0.5, max: 30 },
   groupHeatCapacity: { min: 100, max: 5000 },
   groupCoupling: { min: 0.5, max: 30 },

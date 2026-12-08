@@ -35,6 +35,10 @@ constexpr Range NO_RISE_STEAM_S{60.0f, 900.0f};
 // warm-ups (2026-11-02): 1343 J/°C, 4.3 W/°C.
 constexpr Range GROUP_HEAT_CAPACITY{100.0f, 5000.0f};
 constexpr Range GROUP_COUPLING{0.5f, 30.0f};
+// How long the integral stays paused after water stops flowing (with the integral zone on). 0 = the sensor dead time,
+// the original rule: the flush's effect only reaches the sensor that late, so the integral would learn a stale error.
+// Shorter lets the integral help the recovery sooner; 1 s is effectively no pause after the flow.
+constexpr Range INTEGRAL_HOLD_S{1.0f, 60.0f};
 // Display only: flush to target's share of the shown surplus (0 = 1.0) and heater hold after it (0 = 30 s); the tank
 // estimate's warming above the fill temperature (0 = 18 °C) and its time constant in minutes (0 = 120).
 constexpr Range FLUSH_TARGET_FACTOR{0.5f, 1.2f};
@@ -47,6 +51,12 @@ inline float clampOrOff(float value, Range range) {
     if (!std::isfinite(value) || value <= 0.0f)
         return 0.0f;
     return std::min(std::max(value, range.min), range.max);
+}
+
+// The post-flow integral pause in ms: integralHoldS when set (already clamped), otherwise the sensor dead time.
+inline unsigned long integralHoldTailMs(float integralHoldS, float sensorDeadTimeS) {
+    const float s = integralHoldS > 0.0f ? integralHoldS : sensorDeadTimeS;
+    return std::isfinite(s) && s > 0.0f ? static_cast<unsigned long>(s * 1000.0f) : 0UL;
 }
 
 } // namespace lag_limits

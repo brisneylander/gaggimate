@@ -34,6 +34,7 @@ struct HeaterLagCompensation {
     float noRiseSteamS = 0.0f;      // heater safety: the same at steam setpoints (s), 0 = 300
     float groupHeatCapacity = 0.0f; // group head estimate: heat capacity (J/°C), 0 = off
     float groupCoupling = 0.0f;     // group head estimate: water to group head coupling (W/°C)
+    float integralHoldS = 0.0f;     // integral pause after water stops (s), 0 = sensorDeadTimeS
 };
 
 // Physical link carrying the controller session.

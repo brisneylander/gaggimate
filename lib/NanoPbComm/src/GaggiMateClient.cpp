@@ -177,6 +177,7 @@ gm::Payload GaggiMateClient::buildHeaterSettings(float kp, float ki, float kd, f
     p.content.heater.safety_no_rise_steam_s = lag.noRiseSteamS;
     p.content.heater.group_heat_capacity = lag.groupHeatCapacity;
     p.content.heater.group_coupling = lag.groupCoupling;
+    p.content.heater.integral_hold_s = lag.integralHoldS;
     return p;
 }
 

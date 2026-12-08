@@ -47,10 +47,22 @@ void test_ranges_are_sane() {
     TEST_ASSERT_EQUAL_FLOAT(70.0f, clampOrOff(95.0f, INLET_TEMP_C));
 }
 
+// The post-flow integral pause: its own setting when set, otherwise the sensor dead time (the original rule).
+void test_integral_hold_falls_back_to_dead_time() {
+    using namespace lag_limits;
+    TEST_ASSERT_EQUAL_UINT32(20000, integralHoldTailMs(0.0f, 20.0f));
+    TEST_ASSERT_EQUAL_UINT32(8000, integralHoldTailMs(8.0f, 20.0f));
+    TEST_ASSERT_EQUAL_UINT32(1000, integralHoldTailMs(clampOrOff(0.2f, INTEGRAL_HOLD_S), 20.0f)); // clamped to 1 s
+    TEST_ASSERT_EQUAL_UINT32(60000, integralHoldTailMs(clampOrOff(500.0f, INTEGRAL_HOLD_S), 20.0f));
+    TEST_ASSERT_EQUAL_UINT32(0, integralHoldTailMs(0.0f, 0.0f)); // no dead time set: no pause after the flow
+    TEST_ASSERT_EQUAL_UINT32(20000, integralHoldTailMs(std::numeric_limits<float>::quiet_NaN(), 20.0f));
+}
+
 int main(int argc, char **argv) {
     UNITY_BEGIN();
     RUN_TEST(test_off_values_become_zero);
     RUN_TEST(test_values_clamp_into_range);
     RUN_TEST(test_ranges_are_sane);
+    RUN_TEST(test_integral_hold_falls_back_to_dead_time);
     return UNITY_END();
 }

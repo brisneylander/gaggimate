@@ -1110,6 +1110,7 @@ void Controller::setHeaterSettings() {
     lag.valveDumpMl = settings.getValveDumpMl();
     lag.groupHeatCapacity = settings.getGroupHeatCapacity();
     lag.groupCoupling = settings.getGroupCoupling();
+    lag.integralHoldS = settings.getIntegralHoldS();
     lag.noRiseBrewS = settings.getNoRiseBrewS();
     lag.noRiseSteamS = settings.getNoRiseSteamS();
     float steamPid[3];

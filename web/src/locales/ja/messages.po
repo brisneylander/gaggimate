@@ -335,6 +335,10 @@ msgstr "ハードウェアの詳細設定"
 msgid "After a cold start the brass group head keeps soaking up heat for about 10 minutes after the boiler first reaches its target, so the boiler sagged 2-3.5 °C below it. The controller tracks the group head's temperature and counts that heat, so it keeps heating through the sag. Fitted to logged warm-ups."
 msgstr ""
 
+#: src/pages/Settings/tabs/LagCompensationSection.jsx
+msgid "After a flush or shot the sensor only shows the real effect about one dead time later, so the integral waits that long before correcting. A shorter pause lets it help pull the boiler back sooner, at the risk of learning a dip that's already being corrected. 0 waits the sensor dead time."
+msgstr ""
+
 #: src/pages/Settings/tabs/GeneralTab.jsx
 msgid "After steaming, or any time the boiler is 2 °C or more over the selected profile's temperature, the flush button runs just enough fresh water to bring it back down to the brew temperature, then holds the heater off briefly while it settles. Closer to target it runs the normal flush. Needs <0>Heater power</0> and <1>Full-power heat-up rate</1> in the Machine Boiler Profile."
 msgstr ""
@@ -2637,6 +2641,10 @@ msgstr ""
 msgid "How long the heater stays off after a flush to target, until the flush's effect reaches the sensor. 0 uses 30 s."
 msgstr ""
 
+#: src/pages/Settings/tabs/LagCompensationSection.jsx
+msgid "How long the integral stays paused after water stops flowing. Shorter recovers from a shot faster; too short can overshoot. 0 uses the sensor dead time."
+msgstr ""
+
 #: src/pages/Settings/tabs/MachineTab.jsx
 msgid "How many ml/s to pump into the boiler during steaming"
 msgstr "スチーム中にボイラーへ送る水量 (ml/s)"
@@ -2793,7 +2801,11 @@ msgid "Integral Gain"
 msgstr "積分ゲイン"
 
 #: src/pages/Settings/tabs/LagCompensationSection.jsx
-msgid "Integral only runs within this distance of the target, and pauses while water flows and for the dead time after. Try 1.5 °C."
+msgid "Integral only runs within this distance of the target, and pauses while water flows and for the integral pause after. Try 1.5 °C."
+msgstr ""
+
+#: src/pages/Settings/tabs/LagCompensationSection.jsx
+msgid "Integral pause after flow"
 msgstr ""
 
 #: src/pages/Settings/tabs/LagCompensationSection.jsx
@@ -6262,7 +6274,7 @@ msgid "The heater stops (until a restart) after this long near full power with n
 msgstr ""
 
 #: src/pages/Settings/tabs/LagCompensationSection.jsx
-msgid "The integral (the slow, building correction) only runs within this distance of the target, and pauses while water flows and for the dead time after, so a flush dip can't wind it up into an overshoot."
+msgid "The integral (the slow, building correction) only runs within this distance of the target, and pauses while water flows and for the integral pause after, so a flush dip can't wind it up into an overshoot."
 msgstr ""
 
 #: src/pages/Settings/tune/TuneMachine.jsx

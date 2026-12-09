@@ -241,6 +241,7 @@ class Settings {
     float getGroupHeatCapacity() const { return groupHeatCapacity.get(); }
     float getGroupCoupling() const { return groupCoupling.get(); }
     float getIntegralHoldS() const { return integralHoldS.get(); }
+    float getBoostMarginC() const { return boostMarginC.get(); }
     float getFlushTargetFactor() const { return flushTargetFactor.get(); }
     float getFlushTargetHoldS() const { return flushTargetHoldS.get(); }
     float getTankRiseC() const { return tankRiseC.get(); }
@@ -433,6 +434,7 @@ class Settings {
     void setGroupHeatCapacity(float value);
     void setGroupCoupling(float value);
     void setIntegralHoldS(float seconds);
+    void setBoostMarginC(float value);
     void setFlushTargetFactor(float value);
     void setFlushTargetHoldS(float value);
     void setTankRiseC(float value);
@@ -641,6 +643,7 @@ class Settings {
     Property<float> tankFillC{registry, "tk_fill", 0.0f};        // fresh tank water (°C) for the tank estimate, 0 = off
     Property<float> valveDumpMl{registry, "lc_vd", 0.0f};        // ml the valve dumps after a flush or shot, 0 = none
     Property<float> groupHeatCapacity{registry, "lc_gc", 0.0f};  // group head estimate: heat capacity (J/°C), 0 = off
+    Property<float> boostMarginC{registry, "lc_bm", 0.0f};       // heat-up boost stop margin (°C), 0 = 5
     Property<float> integralHoldS{registry, "lc_ih", 0.0f};      // integral pause after water stops (s), 0 = dead time
     Property<float> groupCoupling{registry, "lc_gk", 0.0f};      // group head estimate: water to group coupling (W/°C)
     Property<float> flushTargetFactor{registry, "ft_fac", 0.0f}; // flush to target's share of the surplus, 0 = 1.0

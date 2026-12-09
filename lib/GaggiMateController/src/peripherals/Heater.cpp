@@ -144,12 +144,13 @@ void Heater::setFeedforwardScale(float combinedKff) {
 void Heater::setLagCompensation(float derivativeFilterS, float integralZoneC, float sensorDeadTimeS, float modelHeaterW,
                                 float modelHeatRate, float modelLossW, float inletTempC, float waterDeadTimeS, float valveDumpMl,
                                 float noRiseBrewS, float noRiseSteamS, float groupHeatCapacity, float groupCoupling,
-                                float integralHoldS) {
+                                float integralHoldS, float boostMarginC) {
     std::lock_guard<std::mutex> lock(lagMutex);
     simplePid->setDerivativeFilterTime(derivativeFilterS);
     simplePid->setIntegralZone(integralZoneC);
     integralZoneActive = integralZoneC > 0.0f;
     integralHoldTailMs = static_cast<uint32_t>(lag_limits::integralHoldTailMs(integralHoldS, sensorDeadTimeS));
+    this->boostMarginC = boostMarginC;
     if (!integralZoneActive)
         simplePid->setIntegralHold(false);
     // The water a flush or shot draws in replaces boiler water; at 40 °C instead of the assumed 23 °C it takes ~30 %
@@ -277,7 +278,8 @@ void Heater::loopPid() {
     if (pidUpdated) {
         // Far below the setpoint with no water about: full power (HeatUpBoost.h).
         std::lock_guard<std::mutex> lock(lagMutex);
-        if (HeatUpBoost::active(predictor.isEnabled(), setpoint, controlTemperature, flushSeen, millis() - lastFlushMs))
+        if (HeatUpBoost::active(predictor.isEnabled(), setpoint, controlTemperature, flushSeen, millis() - lastFlushMs,
+                                boostMarginC))
             output = TUNER_OUTPUT_SPAN;
     }
 

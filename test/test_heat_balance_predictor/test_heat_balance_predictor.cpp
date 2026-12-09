@@ -784,6 +784,14 @@ static HeatUp simulateHeatUp(const Tuning &tu, float startC, float groupBelowC, 
     return r;
 }
 
+// The heat-up boost's stop margin: 5 °C by default, or the configured margin, so a larger one stops it sooner.
+void test_heat_up_boost_margin() {
+    TEST_ASSERT_TRUE(HeatUpBoost::active(true, 90.0f, 84.0f, false, 0));         // 6 °C short: default 5 still boosting
+    TEST_ASSERT_FALSE(HeatUpBoost::active(true, 90.0f, 84.0f, false, 0, 10.0f)); // margin 10: already stopped
+    TEST_ASSERT_TRUE(HeatUpBoost::active(true, 90.0f, 79.0f, false, 0, 10.0f));  // 11 °C short: boosting
+    TEST_ASSERT_FALSE(HeatUpBoost::active(true, 90.0f, 86.0f, false, 0, 0.0f));  // 0 = the default 5 °C
+}
+
 static void test_heat_up_boost() {
     Tuning tu = compensated();
     tu.lossSeedW = 36.0f;
@@ -916,6 +924,7 @@ int main(int argc, char **argv) {
     RUN_TEST(test_shot_feedforward);
     RUN_TEST(test_daily_shot_feedforward);
     RUN_TEST(test_heat_up_boost);
+    RUN_TEST(test_heat_up_boost_margin);
     RUN_TEST(test_group_head_estimate);
     RUN_TEST(test_long_gap_is_not_counted_as_heat);
     RUN_TEST(test_group_head_restarts_when_switched_back_on);

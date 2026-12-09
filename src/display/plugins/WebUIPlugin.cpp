@@ -557,6 +557,8 @@ void WebUIPlugin::handleSettings(AsyncWebServerRequest *request) const {
                 settings->setGroupCoupling(request->arg("groupCoupling").toFloat());
             if (request->hasArg("integralHoldS"))
                 settings->setIntegralHoldS(request->arg("integralHoldS").toFloat());
+            if (request->hasArg("boostMarginC"))
+                settings->setBoostMarginC(request->arg("boostMarginC").toFloat());
             if (request->hasArg("flushTargetFactor"))
                 settings->setFlushTargetFactor(request->arg("flushTargetFactor").toFloat());
             if (request->hasArg("flushTargetHoldS"))
@@ -850,6 +852,7 @@ void WebUIPlugin::handleSettings(AsyncWebServerRequest *request) const {
     doc["groupHeatCapacity"] = settings.getGroupHeatCapacity();
     doc["groupCoupling"] = settings.getGroupCoupling();
     doc["integralHoldS"] = settings.getIntegralHoldS();
+    doc["boostMarginC"] = settings.getBoostMarginC();
     doc["flushTargetFactor"] = settings.getFlushTargetFactor();
     doc["flushTargetHoldS"] = settings.getFlushTargetHoldS();
     doc["tankRiseC"] = settings.getTankRiseC();

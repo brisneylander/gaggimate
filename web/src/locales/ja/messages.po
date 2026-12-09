@@ -339,6 +339,10 @@ msgstr ""
 msgid "After a flush or shot the sensor only shows the real effect about one dead time later, so the integral waits that long before correcting. A shorter pause lets it help pull the boiler back sooner, at the risk of learning a dip that's already being corrected. 0 waits the sensor dead time."
 msgstr ""
 
+#: src/pages/Settings/tabs/LagCompensationSection.jsx
+msgid "After minutes at full power the element and boiler wall hold more heat than the predictor counts, so the boiler keeps rising after the boost stops. A larger margin stops it sooner and lets the PID finish the last few degrees: slower to the target, less overshoot."
+msgstr ""
+
 #: src/pages/Settings/tabs/GeneralTab.jsx
 msgid "After steaming, or any time the boiler is 2 °C or more over the selected profile's temperature, the flush button runs just enough fresh water to bring it back down to the brew temperature, then holds the heater off briefly while it settles. Closer to target it runs the normal flush. Needs <0>Heater power</0> and <1>Full-power heat-up rate</1> in the Machine Boiler Profile."
 msgstr ""
@@ -2496,6 +2500,10 @@ msgstr "ハードウェアスケール"
 #: src/pages/Settings/tabs/SystemTab.jsx
 msgid "Headless Version"
 msgstr "Headless のバージョン"
+
+#: src/pages/Settings/tabs/LagCompensationSection.jsx
+msgid "Heat-up boost margin"
+msgstr ""
 
 #: src/pages/Settings/tabs/HeaterCoordinationSection.jsx
 msgid "Heater coordination"
@@ -6268,6 +6276,10 @@ msgstr "グラインダーはこのアドレスで GaggiMate に接続するた�
 #: src/pages/SetupWizard/TestStep.jsx
 msgid "The heater runs at full power for up to 10 seconds. The test passes as soon as the boiler temperature has risen by a few degrees, which can take up to 30 more seconds on a larger boiler."
 msgstr "ヒーターを最大出力で最長 10 秒間動作させます。ボイラーの温度が数度上昇した時点でテストは合格です。大きなボイラーでは、さらに最長 30 秒かかる場合があります。"
+
+#: src/pages/Settings/tabs/LagCompensationSection.jsx
+msgid "The heater runs flat out after a cold start until the boiler, counting heat already on its way, is this far below the target. Raise it if a cold start overshoots. 0 uses 5 °C."
+msgstr ""
 
 #: src/pages/Settings/tabs/LagCompensationSection.jsx
 msgid "The heater stops (until a restart) after this long near full power with no water flowing and the temperature not rising: a sensor off the boiler. Raise it for a slow sensor. 0 uses 60 s."

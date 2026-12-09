@@ -359,7 +359,7 @@ void GaggiMateController::setup() {
             clampOrOff(settings.safety_no_rise_brew_s, NO_RISE_BREW_S),
             clampOrOff(settings.safety_no_rise_steam_s, NO_RISE_STEAM_S),
             clampOrOff(settings.group_heat_capacity, GROUP_HEAT_CAPACITY), clampOrOff(settings.group_coupling, GROUP_COUPLING),
-            clampOrOff(settings.integral_hold_s, INTEGRAL_HOLD_S));
+            clampOrOff(settings.integral_hold_s, INTEGRAL_HOLD_S), clampOrOff(settings.boost_margin_c, BOOST_MARGIN_C));
         if (heater2 != nullptr) {
             heater2->setTunings(settings.steam_kp, settings.steam_ki, settings.steam_kd);
             // The heat-balance model describes the brew boiler only; the steam boiler keeps the plain loop.

@@ -22,12 +22,14 @@ struct HeatUpBoost {
     static constexpr float STEAM_SETPOINT_C = 110.0f; // as HeaterSafety: from here up counts as steam
 
     // msSinceFlush: since flow last exceeded FLUSH_FLOW (flushSeen false: never).
-    static bool active(bool predictorOn, float setpoint, float controlTemperature, bool flushSeen, uint32_t msSinceFlush) {
+    // belowC: how far below the setpoint the boost stops (<= 0: BELOW_C).
+    static bool active(bool predictorOn, float setpoint, float controlTemperature, bool flushSeen, uint32_t msSinceFlush,
+                       float belowC = 0.0f) {
         if (!predictorOn || setpoint <= 0.0f)
             return false;
         if (setpoint < STEAM_SETPOINT_C && flushSeen && msSinceFlush < AFTER_FLOW_MS)
             return false;
-        return setpoint - controlTemperature > BELOW_C;
+        return setpoint - controlTemperature > (belowC > 0.0f ? belowC : BELOW_C);
     }
 };
 

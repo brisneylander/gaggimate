@@ -35,6 +35,7 @@ struct HeaterLagCompensation {
     float groupHeatCapacity = 0.0f; // group head estimate: heat capacity (J/°C), 0 = off
     float groupCoupling = 0.0f;     // group head estimate: water to group head coupling (W/°C)
     float integralHoldS = 0.0f;     // integral pause after water stops (s), 0 = sensorDeadTimeS
+    float boostMarginC = 0.0f;      // heat-up boost stops this far below the setpoint (°C), 0 = 5
 };
 
 // Physical link carrying the controller session.

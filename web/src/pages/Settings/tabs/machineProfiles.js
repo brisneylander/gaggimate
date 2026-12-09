@@ -14,6 +14,7 @@ export const PROFILE_FIELDS = {
   derivativeFilterS: { min: 0.5, max: 10 },
   integralZone: { min: 0.5, max: 5 },
   integralHoldS: { min: 1, max: 60 },
+  boostMarginC: { min: 2, max: 20 },
   valveDumpMl: { min: 0.5, max: 30 },
   groupHeatCapacity: { min: 100, max: 5000 },
   groupCoupling: { min: 0.5, max: 30 },

@@ -39,6 +39,10 @@ constexpr Range GROUP_COUPLING{0.5f, 30.0f};
 // the original rule: the flush's effect only reaches the sensor that late, so the integral would learn a stale error.
 // Shorter lets the integral help the recovery sooner; 1 s is effectively no pause after the flow.
 constexpr Range INTEGRAL_HOLD_S{1.0f, 60.0f};
+// Heat-up boost (HeatUpBoost.h): full power until the predicted shortfall is under this. 0 = its 5 °C. From a fully cold
+// Silvia (31.5 °C, 2026-12-09) the boost stopped at 72.5 °C and the wall's stored heat carried it 19 °C on, not the
+// predictor's 12, to +1.8 °C over: a larger margin stops it sooner and leaves the last few degrees to the PID.
+constexpr Range BOOST_MARGIN_C{2.0f, 20.0f};
 // Display only: flush to target's share of the shown surplus (0 = 1.0) and heater hold after it (0 = 30 s); the tank
 // estimate's warming above the fill temperature (0 = 18 °C) and its time constant in minutes (0 = 120).
 constexpr Range FLUSH_TARGET_FACTOR{0.5f, 1.2f};

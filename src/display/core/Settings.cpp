@@ -249,6 +249,7 @@ void Settings::setGroupHeatCapacity(float value) {
     groupHeatCapacity.set(lag_limits::clampOrOff(value, lag_limits::GROUP_HEAT_CAPACITY));
 }
 void Settings::setGroupCoupling(float value) { groupCoupling.set(lag_limits::clampOrOff(value, lag_limits::GROUP_COUPLING)); }
+void Settings::setBoostMarginC(float value) { boostMarginC.set(lag_limits::clampOrOff(value, lag_limits::BOOST_MARGIN_C)); }
 void Settings::setIntegralHoldS(float seconds) {
     integralHoldS.set(lag_limits::clampOrOff(seconds, lag_limits::INTEGRAL_HOLD_S));
 }

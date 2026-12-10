@@ -57,6 +57,7 @@ void Heater::loop() {
         predictor.reset(); // heat in flight is no longer tracked while off; start clean on re-enable
         predictorPrimed = false;
         setpointReached = false; // the next warm-up starts afresh
+        boostedOnce = boostEnded = false;
         if (!sensor->isErrorState())
             updateGroupHead(millis()); // keeps cooling with the boiler, so a warm-up knows how cold the brass is
         return;
@@ -103,6 +104,7 @@ void Heater::setSetpoint(float setpoint) {
     if (setpoint >= this->setpoint + 3.0f) {
         std::lock_guard<std::mutex> lock(lagMutex);
         setpointReached = false; // a jump up (steam) is a warm-up of its own
+        boostedOnce = boostEnded = false;
     }
     if (this->setpoint != setpoint) {
         this->setpoint = setpoint;
@@ -144,13 +146,16 @@ void Heater::setFeedforwardScale(float combinedKff) {
 void Heater::setLagCompensation(float derivativeFilterS, float integralZoneC, float sensorDeadTimeS, float modelHeaterW,
                                 float modelHeatRate, float modelLossW, float inletTempC, float waterDeadTimeS, float valveDumpMl,
                                 float noRiseBrewS, float noRiseSteamS, float groupHeatCapacity, float groupCoupling,
-                                float integralHoldS, float boostMarginC) {
+                                float integralHoldS, float boostMarginC, float warmupIntegralZoneC, bool groupAfterBoost) {
     std::lock_guard<std::mutex> lock(lagMutex);
     simplePid->setDerivativeFilterTime(derivativeFilterS);
     simplePid->setIntegralZone(integralZoneC);
     integralZoneActive = integralZoneC > 0.0f;
     integralHoldTailMs = static_cast<uint32_t>(lag_limits::integralHoldTailMs(integralHoldS, sensorDeadTimeS));
     this->boostMarginC = boostMarginC;
+    this->integralZoneC = integralZoneC;
+    this->warmupIntegralZoneC = warmupIntegralZoneC;
+    this->groupAfterBoost = groupAfterBoost;
     if (!integralZoneActive)
         simplePid->setIntegralHold(false);
     // The water a flush or shot draws in replaces boiler water; at 40 °C instead of the assumed 23 °C it takes ~30 %
@@ -212,6 +217,10 @@ void Heater::updateLagCompensation() {
         // Pause the integral while fresh water flows and until its effect has reached the sensor: the error in
         // that window is the (stale) flush, not a steady-state offset the integral should learn.
         simplePid->setIntegralHold(flowing || (flowSeen && now - lastFlowMs < integralHoldTailMs));
+        // Until a brew setpoint is first reached, optionally a wider zone: a warm-up that stops short (the boost ended
+        // early, the cold group head soaking up heat) is otherwise left to P alone and stalls a few degrees under.
+        const bool warmingUp = warmupIntegralZoneC > 0.0f && !setpointReached && setpoint < HeatUpBoost::STEAM_SETPOINT_C;
+        simplePid->setIntegralZone(warmingUp ? warmupIntegralZoneC : integralZoneC);
     }
 
     if (!predictor.isEnabled()) {
@@ -231,7 +240,10 @@ void Heater::updateLagCompensation() {
         if (temperature >= setpoint - 0.5f)
             setpointReached = true;
         updateGroupHead(now);
-        predictor.setExtraLossWatts(setpointReached ? groupHead.getUptakeWatts() : 0.0f);
+        // Optionally from the end of the heat-up boost (brew setpoints): with a larger boost margin the boiler can stop
+        // short of the setpoint, and the group head's uptake would then never be counted (2026-12-10/11 cold starts).
+        const bool countGroup = setpointReached || (groupAfterBoost && boostEnded && setpoint < HeatUpBoost::STEAM_SETPOINT_C);
+        predictor.setExtraLossWatts(countGroup ? groupHead.getUptakeWatts() : 0.0f);
         // No valve state known: count the water as through the valve, as before.
         const bool throughValve = valveStatus == nullptr || *valveStatus != 0;
         predictor.update(dt, output / TUNER_OUTPUT_SPAN, flowing ? flow : 0.0f, temperature, setpoint, throughValve);
@@ -279,8 +291,12 @@ void Heater::loopPid() {
         // Far below the setpoint with no water about: full power (HeatUpBoost.h).
         std::lock_guard<std::mutex> lock(lagMutex);
         if (HeatUpBoost::active(predictor.isEnabled(), setpoint, controlTemperature, flushSeen, millis() - lastFlushMs,
-                                boostMarginC))
+                                boostMarginC)) {
             output = TUNER_OUTPUT_SPAN;
+            boostedOnce = true;
+        } else if (boostedOnce) {
+            boostEnded = true;
+        }
     }
 
     if (pidUpdated) {

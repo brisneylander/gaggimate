@@ -43,6 +43,10 @@ constexpr Range INTEGRAL_HOLD_S{1.0f, 60.0f};
 // Silvia (31.5 °C, 2026-12-09) the boost stopped at 72.5 °C and the wall's stored heat carried it 19 °C on, not the
 // predictor's 12, to +1.8 °C over: a larger margin stops it sooner and leaves the last few degrees to the PID.
 constexpr Range BOOST_MARGIN_C{2.0f, 20.0f};
+// Integral zone until the setpoint is first reached after a warm-up (brew setpoints only). 0 = the normal zone throughout.
+// With a larger boost margin the boiler can stall a few degrees short, outside the 1.5 °C zone, while the cold group head
+// soaks up heat (2026-12-10/11 cold starts, margins 8 and 12: 85-88 °C for minutes); a wider zone lets the integral close it.
+constexpr Range WARMUP_INTEGRAL_ZONE_C{2.0f, 10.0f};
 // Display only: flush to target's share of the shown surplus (0 = 1.0) and heater hold after it (0 = 30 s); the tank
 // estimate's warming above the fill temperature (0 = 18 °C) and its time constant in minutes (0 = 120).
 constexpr Range FLUSH_TARGET_FACTOR{0.5f, 1.2f};

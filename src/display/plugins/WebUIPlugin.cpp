@@ -559,6 +559,10 @@ void WebUIPlugin::handleSettings(AsyncWebServerRequest *request) const {
                 settings->setIntegralHoldS(request->arg("integralHoldS").toFloat());
             if (request->hasArg("boostMarginC"))
                 settings->setBoostMarginC(request->arg("boostMarginC").toFloat());
+            if (request->hasArg("warmupIntegralZoneC"))
+                settings->setWarmupIntegralZoneC(request->arg("warmupIntegralZoneC").toFloat());
+            if (request->hasArg("groupAfterBoost"))
+                settings->setGroupAfterBoost(parseBoolArg(request->arg("groupAfterBoost")));
             if (request->hasArg("flushTargetFactor"))
                 settings->setFlushTargetFactor(request->arg("flushTargetFactor").toFloat());
             if (request->hasArg("flushTargetHoldS"))
@@ -853,6 +857,8 @@ void WebUIPlugin::handleSettings(AsyncWebServerRequest *request) const {
     doc["groupCoupling"] = settings.getGroupCoupling();
     doc["integralHoldS"] = settings.getIntegralHoldS();
     doc["boostMarginC"] = settings.getBoostMarginC();
+    doc["warmupIntegralZoneC"] = settings.getWarmupIntegralZoneC();
+    doc["groupAfterBoost"] = settings.isGroupAfterBoost();
     doc["flushTargetFactor"] = settings.getFlushTargetFactor();
     doc["flushTargetHoldS"] = settings.getFlushTargetHoldS();
     doc["tankRiseC"] = settings.getTankRiseC();

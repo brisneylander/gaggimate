@@ -134,6 +134,8 @@ message HeaterSettings {
     float group_coupling = 42;         // group head estimate: water to group head coupling (W/degC)
     float integral_hold_s = 43;        // integral pause after water stops (s), 0 = sensor_dead_time_s
     float boost_margin_c = 44;         // heat-up boost stops this far below the setpoint (degC), 0 = 5
+    float warmup_integral_zone_c = 45; // integral zone until the setpoint is first reached (degC), 0 = integral_zone
+    bool group_after_boost = 46;       // count the group head's uptake from the end of the boost, not only at the setpoint
 }
 
 message MachineHardwareSettings {

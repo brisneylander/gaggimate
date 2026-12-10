@@ -242,6 +242,8 @@ class Settings {
     float getGroupCoupling() const { return groupCoupling.get(); }
     float getIntegralHoldS() const { return integralHoldS.get(); }
     float getBoostMarginC() const { return boostMarginC.get(); }
+    float getWarmupIntegralZoneC() const { return warmupIntegralZoneC.get(); }
+    bool isGroupAfterBoost() const { return groupAfterBoost.get(); }
     float getFlushTargetFactor() const { return flushTargetFactor.get(); }
     float getFlushTargetHoldS() const { return flushTargetHoldS.get(); }
     float getTankRiseC() const { return tankRiseC.get(); }
@@ -435,6 +437,8 @@ class Settings {
     void setGroupCoupling(float value);
     void setIntegralHoldS(float seconds);
     void setBoostMarginC(float value);
+    void setWarmupIntegralZoneC(float value);
+    void setGroupAfterBoost(bool value);
     void setFlushTargetFactor(float value);
     void setFlushTargetHoldS(float value);
     void setTankRiseC(float value);
@@ -640,18 +644,20 @@ class Settings {
     Property<float> modelHeatRate{registry, "lc_hr", 0.0f};
     Property<float> modelLossW{registry, "lc_lw", 0.0f};
     Property<float> inletTempC{registry, "lc_it", 0.0f};
-    Property<float> tankFillC{registry, "tk_fill", 0.0f};        // fresh tank water (°C) for the tank estimate, 0 = off
-    Property<float> valveDumpMl{registry, "lc_vd", 0.0f};        // ml the valve dumps after a flush or shot, 0 = none
-    Property<float> groupHeatCapacity{registry, "lc_gc", 0.0f};  // group head estimate: heat capacity (J/°C), 0 = off
-    Property<float> boostMarginC{registry, "lc_bm", 0.0f};       // heat-up boost stop margin (°C), 0 = 5
-    Property<float> integralHoldS{registry, "lc_ih", 0.0f};      // integral pause after water stops (s), 0 = dead time
-    Property<float> groupCoupling{registry, "lc_gk", 0.0f};      // group head estimate: water to group coupling (W/°C)
-    Property<float> flushTargetFactor{registry, "ft_fac", 0.0f}; // flush to target's share of the surplus, 0 = 1.0
-    Property<float> flushTargetHoldS{registry, "ft_hold", 0.0f}; // heater off after a flush to target (s), 0 = 30
-    Property<float> tankRiseC{registry, "tk_rise", 0.0f};        // tank warming above the fill temperature (°C), 0 = 18
-    Property<float> tankWarmMin{registry, "tk_warm", 0.0f};      // tank warming time constant (min), 0 = 120
-    Property<float> noRiseBrewS{registry, "sf_nrb", 0.0f};       // heater safety window at brew setpoints (s), 0 = 60
-    Property<float> noRiseSteamS{registry, "sf_nrs", 0.0f};      // heater safety window at steam setpoints (s), 0 = 300
+    Property<float> tankFillC{registry, "tk_fill", 0.0f};         // fresh tank water (°C) for the tank estimate, 0 = off
+    Property<float> valveDumpMl{registry, "lc_vd", 0.0f};         // ml the valve dumps after a flush or shot, 0 = none
+    Property<float> groupHeatCapacity{registry, "lc_gc", 0.0f};   // group head estimate: heat capacity (J/°C), 0 = off
+    Property<float> boostMarginC{registry, "lc_bm", 0.0f};        // heat-up boost stop margin (°C), 0 = 5
+    Property<float> warmupIntegralZoneC{registry, "lc_wz", 0.0f}; // integral zone until the setpoint is reached (°C)
+    Property<bool> groupAfterBoost{registry, "lc_gb", false};     // count the group head from the boost's end
+    Property<float> integralHoldS{registry, "lc_ih", 0.0f};       // integral pause after water stops (s), 0 = dead time
+    Property<float> groupCoupling{registry, "lc_gk", 0.0f};       // group head estimate: water to group coupling (W/°C)
+    Property<float> flushTargetFactor{registry, "ft_fac", 0.0f};  // flush to target's share of the surplus, 0 = 1.0
+    Property<float> flushTargetHoldS{registry, "ft_hold", 0.0f};  // heater off after a flush to target (s), 0 = 30
+    Property<float> tankRiseC{registry, "tk_rise", 0.0f};         // tank warming above the fill temperature (°C), 0 = 18
+    Property<float> tankWarmMin{registry, "tk_warm", 0.0f};       // tank warming time constant (min), 0 = 120
+    Property<float> noRiseBrewS{registry, "sf_nrb", 0.0f};        // heater safety window at brew setpoints (s), 0 = 60
+    Property<float> noRiseSteamS{registry, "sf_nrs", 0.0f};       // heater safety window at steam setpoints (s), 0 = 300
     Property<float> waterDeadTimeS{registry, "lc_wd", 0.0f};
     Property<bool> flushButtonToTarget{registry, "fl_tt", true};
 

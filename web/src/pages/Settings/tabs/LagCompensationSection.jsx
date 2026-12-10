@@ -26,6 +26,7 @@ const FIELDS = [
   { key: 'groupHeatCapacity', unit: 'J/°C', min: 100, max: 5000 },
   { key: 'groupCoupling', unit: 'W/°C', min: 0.5, max: 30 },
   { key: 'boostMarginC', unit: '°C', min: 2, max: 20 },
+  { key: 'warmupIntegralZoneC', unit: '°C', min: 2, max: 10 },
   { key: 'flushTargetFactor', unit: '×', min: 0.5, max: 1.2 },
   { key: 'flushTargetHoldS', unit: 's', min: 1, max: 120 },
   { key: 'tankRiseC', unit: '°C', min: 1, max: 40 },
@@ -75,6 +76,7 @@ export function LagCompensationSection({ formData, onChange, setField }) {
     groupHeatCapacity: t`Group head heat capacity`,
     groupCoupling: t`Group head coupling`,
     boostMarginC: t`Heat-up boost margin`,
+    warmupIntegralZoneC: t`Warm-up integral zone`,
     flushTargetFactor: t`Flush to target factor`,
     flushTargetHoldS: t`Flush to target heater hold`,
     tankRiseC: t`Tank warming`,
@@ -96,6 +98,7 @@ export function LagCompensationSection({ formData, onChange, setField }) {
     groupHeatCapacity: t`How much heat the group head holds. With the coupling it tracks how cold the group head is, so a warm-up keeps heating it instead of sagging below the target. 0 turns it off (1343 J/°C on a Silvia).`,
     groupCoupling: t`How fast heat moves from the boiler water into the group head (4.3 W/°C on a Silvia).`,
     boostMarginC: t`The heater runs flat out after a cold start until the boiler, counting heat already on its way, is this far below the target. Raise it if a cold start overshoots. 0 uses 5 °C.`,
+    warmupIntegralZoneC: t`Integral zone used until the boiler first reaches the target after a warm-up, so a warm-up that stops a few degrees short still closes the gap. 0 uses the integral zone throughout (5 °C on a Silvia, with a 12 °C boost margin).`,
     flushTargetFactor: t`Share of the shown surplus a flush to target takes off. Lower it if flushes to target land under the target. 0 uses 1.0 (0.91 on a Silvia).`,
     flushTargetHoldS: t`How long the heater stays off after a flush to target, until the flush's effect reaches the sensor. 0 uses 30 s.`,
     tankRiseC: t`How far above the fill temperature the tank settles after hours beside the hot boiler. 0 uses 18 °C.`,
@@ -195,7 +198,11 @@ export function LagCompensationSection({ formData, onChange, setField }) {
   const ADVANCED_GROUPS = [
     { title: t`PID`, keys: ['derivativeFilterS', 'integralZone', 'integralHoldS'] },
     { title: t`Flush to target`, keys: ['valveDumpMl', 'flushTargetFactor', 'flushTargetHoldS'] },
-    { title: t`Warm-up`, keys: ['groupHeatCapacity', 'groupCoupling', 'boostMarginC'] },
+    {
+      title: t`Warm-up`,
+      keys: ['groupHeatCapacity', 'groupCoupling', 'boostMarginC', 'warmupIntegralZoneC'],
+      toggle: true,
+    },
     { title: t`Tank model`, keys: ['tankRiseC', 'tankWarmMin', 'inletTempC'] },
     { title: t`Safety`, keys: ['noRiseBrewS', 'noRiseSteamS'] },
   ];
@@ -247,6 +254,33 @@ export function LagCompensationSection({ formData, onChange, setField }) {
             <div key={group.title} className='mt-4'>
               {groupHeading(group.title)}
               <div className='grid grid-cols-1 gap-4 md:grid-cols-2'>{fields.map(renderField)}</div>
+              {group.toggle && (
+                <div className='mt-3'>
+                  <label
+                    htmlFor='groupAfterBoost'
+                    className='label cursor-pointer justify-start gap-3'
+                  >
+                    <input
+                      id='groupAfterBoost'
+                      name='groupAfterBoost'
+                      type='checkbox'
+                      className='toggle toggle-primary toggle-sm'
+                      checked={!!formData.groupAfterBoost}
+                      onChange={onChange('groupAfterBoost')}
+                    />
+                    <span className='text-sm'>
+                      <Trans>Count the group head from the end of the boost</Trans>
+                    </span>
+                  </label>
+                  <p className='text-xs opacity-70'>
+                    <Trans>
+                      Adds heat for the cold group head as soon as the heat-up boost stops, not only
+                      once the boiler reaches the target. Use it with a larger boost margin (12 °C
+                      on a Silvia); with the default 5 °C it overshoots.
+                    </Trans>
+                  </p>
+                </div>
+              )}
             </div>
           );
         })}

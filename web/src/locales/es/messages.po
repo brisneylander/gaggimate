@@ -318,6 +318,10 @@ msgid "Address"
 msgstr "Dirección"
 
 #: src/pages/Settings/tabs/LagCompensationSection.jsx
+msgid "Adds heat for the cold group head as soon as the heat-up boost stops, not only once the boiler reaches the target. Use it with a larger boost margin (12 °C on a Silvia); with the default 5 °C it overshoots."
+msgstr ""
+
+#: src/pages/Settings/tabs/LagCompensationSection.jsx
 #: src/pages/Statistics/components/toolbar/subcomponents.jsx
 msgid "Advanced"
 msgstr "Avanzado"
@@ -1274,6 +1278,10 @@ msgstr "No se pudo conectar con {errorAddress}"
 #: src/app/MachineSetup.jsx
 msgid "Couldn't connect to {host}: {reason}. Make sure the machine is on and your phone is on the same Wi-Fi network."
 msgstr "No se pudo conectar con {host}: {reason}. Asegúrate de que la máquina esté encendida y de que tu teléfono esté en la misma red Wi-Fi."
+
+#: src/pages/Settings/tabs/LagCompensationSection.jsx
+msgid "Count the group head from the end of the boost"
+msgstr ""
 
 #: src/pages/Settings/tabs/MachineTab.jsx
 msgid "Cracking pressure of a grouphead mushroom valve (e.g. 4.0 on Delonghi machines). Subtracted from readings and added to targets only while a brew is running. Leave at 0.0 for a 3-way solenoid."
@@ -2818,6 +2826,10 @@ msgstr ""
 
 #: src/pages/Settings/tabs/LagCompensationSection.jsx
 msgid "Integral zone"
+msgstr ""
+
+#: src/pages/Settings/tabs/LagCompensationSection.jsx
+msgid "Integral zone used until the boiler first reaches the target after a warm-up, so a warm-up that stops a few degrees short still closes the gap. 0 uses the integral zone throughout (5 °C on a Silvia, with a 12 °C boost margin)."
 msgstr ""
 
 #: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
@@ -7008,6 +7020,10 @@ msgstr "Esperando a que tu controlador identifique su placa. Mantén la máquina
 
 #: src/pages/Settings/tabs/LagCompensationSection.jsx
 msgid "Warm-up"
+msgstr ""
+
+#: src/pages/Settings/tabs/LagCompensationSection.jsx
+msgid "Warm-up integral zone"
 msgstr ""
 
 #: src/utils/warnings.js

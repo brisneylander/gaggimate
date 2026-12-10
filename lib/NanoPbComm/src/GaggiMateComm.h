@@ -21,21 +21,23 @@ enum class BoilerControlMode : uint8_t {
 
 // Brew-boiler lag compensation carried in HeaterSettings; every field 0 = off (legacy loop).
 struct HeaterLagCompensation {
-    float derivativeFilterS = 0.0f; // low-pass time constant on the D term (s)
-    float integralZone = 0.0f;      // integrate only while |error| < this (degC); also pauses I during water flow
-    float sensorDeadTimeS = 0.0f;   // heater-to-sensor dead time (s): length of the post-flow I pause, predictor delay
-    float modelHeaterW = 0.0f;      // heat-balance predictor: heater power (W)
-    float modelHeatRate = 0.0f;     // heat-balance predictor: full-power heat-up rate (degC/s)
-    float modelLossW = 0.0f;        // heat-balance predictor: saved standing loss to start from (W), 0 = default guess
-    float inletTempC = 0.0f;        // tank water temperature (degC) for the predictor and thermal feedforward, 0 = 23
-    float waterDeadTimeS = 0.0f;    // heat-balance predictor: delay from water flowing to the sensor (s), 0 = dead time
-    float valveDumpMl = 0.0f;       // water the valve dumps when a flush or shot ends (ml), 0 = none
-    float noRiseBrewS = 0.0f;       // heater safety: full power, no rise, at brew setpoints (s), 0 = 60
-    float noRiseSteamS = 0.0f;      // heater safety: the same at steam setpoints (s), 0 = 300
-    float groupHeatCapacity = 0.0f; // group head estimate: heat capacity (J/°C), 0 = off
-    float groupCoupling = 0.0f;     // group head estimate: water to group head coupling (W/°C)
-    float integralHoldS = 0.0f;     // integral pause after water stops (s), 0 = sensorDeadTimeS
-    float boostMarginC = 0.0f;      // heat-up boost stops this far below the setpoint (°C), 0 = 5
+    float derivativeFilterS = 0.0f;   // low-pass time constant on the D term (s)
+    float integralZone = 0.0f;        // integrate only while |error| < this (degC); also pauses I during water flow
+    float sensorDeadTimeS = 0.0f;     // heater-to-sensor dead time (s): length of the post-flow I pause, predictor delay
+    float modelHeaterW = 0.0f;        // heat-balance predictor: heater power (W)
+    float modelHeatRate = 0.0f;       // heat-balance predictor: full-power heat-up rate (degC/s)
+    float modelLossW = 0.0f;          // heat-balance predictor: saved standing loss to start from (W), 0 = default guess
+    float inletTempC = 0.0f;          // tank water temperature (degC) for the predictor and thermal feedforward, 0 = 23
+    float waterDeadTimeS = 0.0f;      // heat-balance predictor: delay from water flowing to the sensor (s), 0 = dead time
+    float valveDumpMl = 0.0f;         // water the valve dumps when a flush or shot ends (ml), 0 = none
+    float noRiseBrewS = 0.0f;         // heater safety: full power, no rise, at brew setpoints (s), 0 = 60
+    float noRiseSteamS = 0.0f;        // heater safety: the same at steam setpoints (s), 0 = 300
+    float groupHeatCapacity = 0.0f;   // group head estimate: heat capacity (J/°C), 0 = off
+    float groupCoupling = 0.0f;       // group head estimate: water to group head coupling (W/°C)
+    float integralHoldS = 0.0f;       // integral pause after water stops (s), 0 = sensorDeadTimeS
+    float boostMarginC = 0.0f;        // heat-up boost stops this far below the setpoint (°C), 0 = 5
+    float warmupIntegralZoneC = 0.0f; // integral zone until the setpoint is first reached (°C), 0 = integralZone
+    bool groupAfterBoost = false;     // count the group head's uptake from the end of the boost
 };
 
 // Physical link carrying the controller session.

@@ -1112,6 +1112,8 @@ void Controller::setHeaterSettings() {
     lag.groupCoupling = settings.getGroupCoupling();
     lag.integralHoldS = settings.getIntegralHoldS();
     lag.boostMarginC = settings.getBoostMarginC();
+    lag.warmupIntegralZoneC = settings.getWarmupIntegralZoneC();
+    lag.groupAfterBoost = settings.isGroupAfterBoost();
     lag.noRiseBrewS = settings.getNoRiseBrewS();
     lag.noRiseSteamS = settings.getNoRiseSteamS();
     float steamPid[3];

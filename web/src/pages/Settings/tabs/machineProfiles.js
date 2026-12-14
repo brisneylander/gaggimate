@@ -5,7 +5,8 @@
 export const PROFILE_FORMAT = 'gaggimate-machine-profile';
 export const PROFILE_VERSION = 1;
 
-// key -> { min, max } for numbers (0 is always allowed: off / default), or { csv: n } for comma-separated numbers.
+// key -> { min, max } for numbers (0 is always allowed: off / default), { csv: n } for comma-separated numbers, or
+// { bool: true } for on/off settings.
 export const PROFILE_FIELDS = {
   modelHeaterW: { min: 200, max: 2500 },
   modelHeatRate: { min: 0.05, max: 3 },
@@ -16,6 +17,7 @@ export const PROFILE_FIELDS = {
   integralHoldS: { min: 1, max: 60 },
   boostMarginC: { min: 2, max: 20 },
   warmupIntegralZoneC: { min: 2, max: 10 },
+  groupAfterBoost: { bool: true },
   valveDumpMl: { min: 0.5, max: 30 },
   groupHeatCapacity: { min: 100, max: 5000 },
   groupCoupling: { min: 0.5, max: 30 },
@@ -36,6 +38,13 @@ export const PROFILE_FIELDS = {
 // 0), so loading one never overwrites a calibrated offset (a 110 V Silvia owner lost theirs that way, 2026-11-18), and
 // it doesn't count when telling which built-in profile is in use.
 export const CALIBRATION_KEYS = ['temperatureOffset'];
+
+// true / false from a boolean, 1 / 0 or their strings; undefined for anything else.
+function toBool(v) {
+  if (v === true || v === 1 || v === '1' || v === 'true') return true;
+  if (v === false || v === 0 || v === '0' || v === 'false') return false;
+  return undefined;
+}
 
 const isUnset = v => v === undefined || v === null || String(v).trim() === '' || Number(v) === 0;
 
@@ -63,6 +72,13 @@ export const BUILT_IN_PROFILES = [
       valveDumpMl: 5,
       groupHeatCapacity: 1343,
       groupCoupling: 4.3,
+      // Warm-up from cold (PID Calibration cold starts, 2026-12-09..15, tools/silvia-data): the default 5 °C boost margin
+      // overshot +1.8 °C; margin 12 alone stalled 3-5 °C short. With the wider warm-up integral zone, the group head
+      // counted from the boost's end and La Simona 16's take-back: at the target in 4:21 from 23 °C, +0.5 °C, held
+      // within 0.5 °C from arrival.
+      boostMarginC: 12,
+      warmupIntegralZoneC: 5,
+      groupAfterBoost: true,
       flushTargetFactor: 0.91,
       flushTargetHoldS: 30,
       tankRiseC: 18,
@@ -100,6 +116,7 @@ export const BUILT_IN_PROFILES = [
 ];
 
 function sameValue(a, b) {
+  if (typeof b === 'boolean') return toBool(a ?? false) === b;
   if (a === undefined || a === null || a === '') return false;
   const as = String(a).split(','),
     bs = String(b).split(',');
@@ -115,7 +132,10 @@ export function profileHash(formData) {
       .map(x => (x.trim() === '' ? '' : String(Number(x))))
       .join(',');
   const text = Object.keys(PROFILE_FIELDS)
-    .map(key => `${key}=${norm(formData[key])}`)
+    .map(
+      key =>
+        `${key}=${PROFILE_FIELDS[key].bool ? (toBool(formData[key]) ? '1' : '0') : norm(formData[key])}`,
+    )
     .join(';');
   let h = 0x811c9dc5;
   for (let i = 0; i < text.length; i++) {
@@ -176,6 +196,12 @@ export function validateProfile(profile) {
     const spec = PROFILE_FIELDS[key];
     if (!spec) {
       errors.push(`unknown setting ${key} (ignored)`);
+      continue;
+    }
+    if (spec.bool) {
+      const b = toBool(value);
+      if (b !== undefined) values[key] = b;
+      else errors.push(`${key}: expected true or false`);
       continue;
     }
     if (spec.csv) {

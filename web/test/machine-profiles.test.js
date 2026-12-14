@@ -3,6 +3,8 @@ import test from 'node:test';
 import {
   BUILT_IN_PROFILES,
   matchingProfile,
+  profileHash,
+  validateProfile,
   valuesToApply,
 } from '../src/pages/Settings/tabs/machineProfiles.js';
 
@@ -43,4 +45,28 @@ test('the built-in in use is recognised whatever the offset', () => {
   assert.equal(matchingProfile({ ...silvia.values, temperatureOffset: 7 })?.name, silvia.name);
   assert.equal(matchingProfile({ ...silvia.values })?.name, silvia.name);
   assert.equal(matchingProfile({ ...silvia.values, kf: 0.1 }), null);
+});
+
+test('on/off settings: validated, matched and hashed as booleans', () => {
+  const file = v => ({
+    format: 'gaggimate-machine-profile',
+    version: 1,
+    values: { groupAfterBoost: v },
+  });
+  for (const [v, want] of [
+    [true, true],
+    ['true', true],
+    [1, true],
+    ['0', false],
+    [false, false],
+  ])
+    assert.equal(validateProfile(file(v)).values.groupAfterBoost, want, JSON.stringify(v));
+  assert.equal(validateProfile(file('maybe')).errors.length, 1);
+
+  const form = { ...silvia.values, temperatureOffset: 6 };
+  assert.equal(matchingProfile(form)?.name, silvia.name);
+  assert.equal(matchingProfile({ ...form, groupAfterBoost: false }), null);
+  assert.equal(matchingProfile({ ...form, groupAfterBoost: undefined }), null); // older firmware: no such setting
+  assert.notEqual(profileHash(form), profileHash({ ...form, groupAfterBoost: false }));
+  assert.equal(profileHash(form), profileHash({ ...form, groupAfterBoost: '1' }));
 });

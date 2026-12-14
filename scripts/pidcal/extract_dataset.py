@@ -45,6 +45,9 @@ WINDOWS = [
     ("2026-12-11", "06:13:30", "06:29:00", "coldstart-2026-12-11-boost8", "Overnight cold start from 23.1 °C, boost margin 8"),
     ("2026-12-13", "06:13:30", "06:29:00", "coldstart-2026-12-13-warmup-fixes",
      "Overnight cold start from 23.3 °C, La Simona 15: margin 12, warm-up integral zone 5, group head from boost end"),
+    ("2026-12-15", "06:13:30", "06:29:00", "coldstart-2026-12-15-lasimona16",
+     "Overnight cold start from 23.0 °C, La Simona 16 (half the warm-up integral taken back on arrival), same settings; "
+     "portafilter locked in"),
     ("2026-12-09", "07:55:00", "08:10:00", "daily-2026-12-09-0759", "Everyday use: shot, steam"),
     ("2026-12-12", "08:05:00", "08:16:00", "daily-2026-12-12-0810", "Everyday use: shot"),
     ("2026-12-13", "08:03:00", "08:30:00", "daily-2026-12-13-0806", "Everyday use: shot, steam, two flushes"),

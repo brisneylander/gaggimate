@@ -58,6 +58,7 @@ void Heater::loop() {
         predictorPrimed = false;
         setpointReached = false; // the next warm-up starts afresh
         boostedOnce = boostEnded = false;
+        warmupWideIntegral = 0.0f;
         if (!sensor->isErrorState())
             updateGroupHead(millis()); // keeps cooling with the boiler, so a warm-up knows how cold the brass is
         return;
@@ -105,6 +106,7 @@ void Heater::setSetpoint(float setpoint) {
         std::lock_guard<std::mutex> lock(lagMutex);
         setpointReached = false; // a jump up (steam) is a warm-up of its own
         boostedOnce = boostEnded = false;
+        warmupWideIntegral = 0.0f;
     }
     if (this->setpoint != setpoint) {
         this->setpoint = setpoint;
@@ -219,8 +221,10 @@ void Heater::updateLagCompensation() {
         simplePid->setIntegralHold(flowing || (flowSeen && now - lastFlowMs < integralHoldTailMs));
         // Until a brew setpoint is first reached, optionally a wider zone: a warm-up that stops short (the boost ended
         // early, the cold group head soaking up heat) is otherwise left to P alone and stalls a few degrees under.
-        const bool warmingUp = warmupIntegralZoneC > 0.0f && !setpointReached && setpoint < HeatUpBoost::STEAM_SETPOINT_C;
+        warmingUp = warmupIntegralZoneC > 0.0f && !setpointReached && setpoint < HeatUpBoost::STEAM_SETPOINT_C;
         simplePid->setIntegralZone(warmingUp ? warmupIntegralZoneC : integralZoneC);
+    } else {
+        warmingUp = false;
     }
 
     if (!predictor.isEnabled()) {
@@ -237,8 +241,12 @@ void Heater::updateLagCompensation() {
         lastPredictorMs = now;
         // After a cold start the group head keeps soaking up heat for minutes. Counted only once the setpoint has been
         // reached: during the climb it would make the predictor discount heat in flight, and the boost overshoot.
-        if (temperature >= setpoint - 0.5f)
+        if (!setpointReached && temperature >= setpoint - 0.5f) {
             setpointReached = true;
+            // Take back part of what the wider warm-up zone added (Heater.h).
+            simplePid->offsetIntegralState(-WARMUP_INTEGRAL_TAKE_BACK * warmupWideIntegral);
+            warmupWideIntegral = 0.0f;
+        }
         updateGroupHead(now);
         // Optionally from the end of the heat-up boost (brew setpoints): with a larger boost margin the boiler can stop
         // short of the setpoint, and the group head's uptake would then never be counted (2026-12-10/11 cold starts).
@@ -286,10 +294,13 @@ void Heater::loopPid() {
     }
 
     // Now run PID with proper feedforward integrated
+    const float integralBefore = simplePid->getIntegralState();
     bool pidUpdated = simplePid->update();
     if (pidUpdated) {
         // Far below the setpoint with no water about: full power (HeatUpBoost.h).
         std::lock_guard<std::mutex> lock(lagMutex);
+        if (warmingUp && std::fabs(setpoint - controlTemperature) >= integralZoneC)
+            warmupWideIntegral += simplePid->getIntegralState() - integralBefore;
         if (HeatUpBoost::active(predictor.isEnabled(), setpoint, controlTemperature, flushSeen, millis() - lastFlushMs,
                                 boostMarginC)) {
             output = TUNER_OUTPUT_SPAN;

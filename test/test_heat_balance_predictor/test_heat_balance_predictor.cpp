@@ -297,6 +297,9 @@ struct Tuning {
     float boostMarginC = 0.0f;     // heat-up boost stop margin, 0 = HeatUpBoost::BELOW_C (setting boostMarginC)
     bool uptakeAfterBoost = false; // count the group head's uptake once the boost has ended, not only at the setpoint
     float warmupZoneC = 0.0f;      // integral zone until the setpoint is first reached (0 = integralZone throughout)
+    // On first reaching the setpoint with warmupZoneC on: the share of what the warm-up zone let into the integral outside
+    // integralZone that is taken back (Heater::WARMUP_INTEGRAL_TAKE_BACK).
+    float takeBack = 0.5f;
 };
 
 struct Result {
@@ -709,7 +712,8 @@ static constexpr Plant FLUSH_PLANT{200.0f, 1296.0f, 9.6f, 819.0f, 5.7f, 0.59f};
 static constexpr Plant WARMUP_PLANT{215.8f, 1213.9f, 9.2f, 1342.8f, 4.3f, 47.0f / 76.0f};
 static Plant heatUpPlant = FLUSH_PLANT;
 static float lastHeatUpSag = 0.0f; // lowest reading under the setpoint after first reaching it (last simulateHeatUp)
-static float lastAt300 = 0.0f, lastAt600 = 0.0f; // sensor minus setpoint at 5 and 10 min (last simulateHeatUp)
+static float lastAt300 = 0.0f, lastAt600 = 0.0f;        // sensor minus setpoint at 5 and 10 min (last simulateHeatUp)
+static float lastAfterMean = 0.0f, lastAfterMin = 0.0f; // mean / lowest (sensor - setpoint) over the 5 min after reaching
 
 static HeatUp simulateHeatUp(const Tuning &tu, float startC, float groupBelowC, float setpoint, bool afterShot = false,
                              float trickle = 0.0f, float near = 0.5f) {
@@ -740,6 +744,9 @@ static HeatUp simulateHeatUp(const Tuning &tu, float startC, float groupBelowC, 
     GroupHeadEstimate groupEst;
     groupEst.configure(tu.groupC, tu.groupK, 0.0f);
     bool groupReached = false, boostedOnce = false;
+    float wideIntegral = 0.0f, afterSum = 0.0f;
+    int afterN = 0;
+    lastAfterMin = 0.0f;
     HeatUp r{-1.0f, -1e9f, 0.0f, 0.0f};
     float dutySum = 0.0f, lastOut = -1.0f;
     int dutyN = 0;
@@ -759,7 +766,10 @@ static HeatUp simulateHeatUp(const Tuning &tu, float startC, float groupBelowC, 
             stepGroupHead(groupEst, predictor, measured, sp, groupReached);
             predictor.update(1.0f, output / 1000.0f, trickle, measured, sp);
             control = measured + predictor.getCorrection();
+            const float iBefore = pid.getIntegralState();
             pid.update();
+            if (tu.warmupZoneC > 0.0f && r.reach < 0.0f && std::fabs(sp - control) >= tu.integralZone)
+                wideIntegral += pid.getIntegralState() - iBefore;
             const uint32_t sinceShot = static_cast<uint32_t>(t * 1000.0f);
             const bool boosting =
                 tu.heatUpBoost && HeatUpBoost::active(predictor.isEnabled(), sp, control, afterShot, sinceShot, tu.boostMarginC);
@@ -772,8 +782,15 @@ static HeatUp simulateHeatUp(const Tuning &tu, float startC, float groupBelowC, 
                 dutySum += output / 1000.0f;
                 ++dutyN;
             }
-            if (r.reach < 0.0f && measured >= sp - near)
+            if (r.reach < 0.0f && measured >= sp - near) {
                 r.reach = t;
+                pid.offsetIntegralState(-tu.takeBack * wideIntegral);
+            }
+            if (r.reach >= 0.0f && t < r.reach + 300.0f) {
+                afterSum += measured - sp;
+                ++afterN;
+                lastAfterMin = std::min(lastAfterMin, measured - sp);
+            }
             if (r.reach >= 0.0f) {
                 r.over = std::max(r.over, measured - sp);
                 lastHeatUpSag = std::min(lastHeatUpSag, measured - sp);
@@ -796,6 +813,7 @@ static HeatUp simulateHeatUp(const Tuning &tu, float startC, float groupBelowC, 
     }
     r.settled = lastOut;
     r.duty = dutySum / static_cast<float>(dutyN);
+    lastAfterMean = afterN > 0 ? afterSum / static_cast<float>(afterN) : 0.0f;
     return r;
 }
 
@@ -841,6 +859,30 @@ static void test_cold_start_warmup_fixes() {
                 TEST_ASSERT_TRUE(h.over < 1.25f);
                 TEST_ASSERT_TRUE(lastAt300 > -1.0f);
                 TEST_ASSERT_TRUE(h.settled < 660.0f);
+            }
+        }
+    // Taking back half of the warm-up zone's integral on arrival (La Simona 16): without it the boiler sits ~0.5 °C over
+    // for the next 5 min (+0.7-0.9 on the machine, 2026-12-13); with it, settled on arrival from any start temperature.
+    for (float start : {22.2f, 31.5f, 50.0f, 70.0f})
+        for (float tb : {0.0f, 0.5f}) {
+            Tuning tu = compensated();
+            tu.lossSeedW = 35.0f;
+            tu.groupC = 1343.0f;
+            tu.groupK = 4.3f;
+            tu.boostMarginC = 12.0f;
+            tu.uptakeAfterBoost = true;
+            tu.warmupZoneC = 5.0f;
+            tu.takeBack = tb;
+            const HeatUp h = simulateHeatUp(tu, start, 0.0f, 90.0f);
+            printf("from %4.1f take back %.1f: reach %4.0f s  over %+5.2f  next 5 min mean %+5.2f min %+5.2f  settled %4.0f s\n",
+                   start, tb, h.reach, h.over, lastAfterMean, lastAfterMin, h.settled);
+            if (tb == 0.0f && start == 22.2f)
+                TEST_ASSERT_TRUE(lastAfterMean > 0.35f); // the running-warm seen on the machine
+            if (tb == 0.5f) {
+                TEST_ASSERT_TRUE(std::fabs(lastAfterMean) < 0.2f);
+                TEST_ASSERT_TRUE(lastAfterMin > -0.75f);
+                TEST_ASSERT_TRUE(h.over < 0.5f);
+                TEST_ASSERT_TRUE(h.settled - h.reach < 30.0f);
             }
         }
     heatUpPlant = FLUSH_PLANT;

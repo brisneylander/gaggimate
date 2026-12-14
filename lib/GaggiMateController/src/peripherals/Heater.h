@@ -143,6 +143,12 @@ class Heater {
     float integralZoneC = 0.0f, warmupIntegralZoneC = 0.0f; // normal and warm-up integral zones (°C)
     bool groupAfterBoost = false;                           // count the group head from the boost's end
     bool boostedOnce = false, boostEnded = false;           // this warm-up: the boost has run / has run and stopped
+    // Warm-up integral zone: what it let into the integral outside integralZoneC (°C·s), and the share of that taken back
+    // when the setpoint is first reached. Learned on the climb, it otherwise holds the boiler ~0.5-0.9 °C over for minutes
+    // (2026-12-13 cold start); the simulator settles on arrival with 0.4-0.6 taken back, and sags with all of it.
+    static constexpr float WARMUP_INTEGRAL_TAKE_BACK = 0.5f;
+    bool warmingUp = false;
+    float warmupWideIntegral = 0.0f;
     uint32_t lastFlowMs = 0;
     bool flowSeen = false;
     uint32_t lastFlushMs = 0; // flow above HeatUpBoost::FLUSH_FLOW (a flush or shot, not steam pump assist)

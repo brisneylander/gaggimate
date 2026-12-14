@@ -62,6 +62,8 @@ class SimplePID {
     // controller's own output becomes positive feedback through the model at high Kd).
     void setDerivativeInput(const float *input) { derivativeInput = input; };
     float getIntegralState() const { return feedback_integralState; };
+    // Shift the integral state (°C·s) by delta, e.g. to take back what a wider warm-up zone added.
+    void offsetIntegralState(float delta) { feedback_integralState += delta; };
 
   private:
     // setpoint filtering

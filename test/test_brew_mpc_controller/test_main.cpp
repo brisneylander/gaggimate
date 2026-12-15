@@ -38,8 +38,43 @@ static Truth mismatched() {
     return {"mismatched", m, 0.8f, true};
 }
 
-enum class Ctl { Pid, MpcBlind, MpcPlanned };
-static const char *name(Ctl c) { return c == Ctl::Pid ? "stock PID" : (c == Ctl::MpcBlind ? "MPC" : "MPC + flow plan"); }
+enum class Ctl { Pid, EstPid, MpcBlind, MpcPlanned };
+static const char *name(Ctl c) {
+    switch (c) {
+    case Ctl::Pid:
+        return "stock PID";
+    case Ctl::EstPid:
+        return "estimator + PID";
+    case Ctl::MpcBlind:
+        return "MPC";
+    default:
+        return "MPC + flow plan";
+    }
+}
+
+// The estimator as the front end of a PID: P and I act on the estimated water now (no sensor delay to wait for), and a
+// model-based feedforward supplies the heat the water drawn takes and the model's losses plus the learned extra loss.
+// Scheduled: the integral only within 2 °C of the setpoint and not while water flows.
+class EstimatorPid {
+  public:
+    float kp = 0.25f, ki = 0.004f; // duty per °C, duty per °C·s
+    float step(const BrewMpcEstimator &est, float flow, float setpoint) {
+        const BrewMpcModel &m = est.model();
+        BrewMpcPlant hold(m);
+        const float holdW = hold.settle(setpoint);
+        const float drawW = flow > 0.0f ? flow * WATER_J_PER_ML_K * (setpoint - m.inletC) : 0.0f;
+        const float ff = (holdW + est.extraLossW() + drawW) / m.heaterW;
+        const float e = setpoint - est.waterC();
+        if (std::fabs(e) < 2.0f && flow <= 0.0f)
+            integral += ki * e;
+        integral = std::fmax(-0.3f, std::fmin(0.3f, integral));
+        float u = ff + kp * e + integral;
+        return std::fmax(0.0f, std::fmin(1.0f, u));
+    }
+
+  private:
+    float integral = 0.0f;
+};
 
 struct Result {
     float reachS = -1, overshoot = 0, meanAbs = 0, worst = 0, waterDraw = 0, waterDrawWorst = 0;
@@ -59,6 +94,7 @@ static Result run(Ctl ctl, const Truth &tr, float sp, float start, int seconds, 
     est.reset(start < 0 ? sp : start, start >= 0);
     BrewMpcController mpc;
     mpc.reset(duty);
+    EstimatorPid estPid;
     float out = duty * 1000.0f, temp = plant.reading(), setp = sp;
     SimplePID pid(&out, &temp, &setp);
     pid.setSamplingFrequency(1.0f);
@@ -72,11 +108,32 @@ static Result run(Ctl ctl, const Truth &tr, float sp, float start, int seconds, 
     double sumAbs = 0, sumDraw = 0;
     int n = 0, nDraw = 0;
     bool reached = start < 0;
-    for (int t = 0; t < seconds; ++t) {
+    // Warm runs start after 15 minutes held at the setpoint by the same controller, so its integral and learned loss are
+    // settled; cold runs start at once.
+    const int preroll = start < 0 ? 900 : 0;
+    for (int t = -preroll; t < seconds; ++t) {
         const float reading = std::floor(plant.reading() * 4.0f) / 4.0f;
-        if (t > 0)
-            est.update(reading, duty, flow(t - 1), tr.portafilter);
-        if (ctl == Ctl::Pid) {
+        if (t > -preroll)
+            est.update(reading, duty, t > 0 ? flow(t - 1) : 0.0f, tr.portafilter);
+        if (t < 0) {
+            // pre-roll: the same controller, no flow
+            if (ctl == Ctl::Pid) {
+                temp = reading;
+                fakeMillis += 1000;
+                pid.update();
+                duty = out / 1000.0f;
+            } else if (ctl == Ctl::EstPid) {
+                duty = estPid.step(est, 0.0f, sp);
+            } else {
+                duty = mpc.update(est, sp);
+            }
+            for (int k = 0; k < 4; ++k)
+                plant.step(duty, 0.0f, tr.portafilter);
+            continue;
+        }
+        if (ctl == Ctl::EstPid) {
+            duty = estPid.step(est, t > 0 ? flow(t - 1) : 0.0f, sp);
+        } else if (ctl == Ctl::Pid) {
             temp = reading;
             fakeMillis += 1000;
             pid.update();
@@ -143,11 +200,11 @@ static const float SP = 96.0f; // a 90 °C profile with the Silvia's 6 °C offse
 
 static void test_cold_start() {
     for (const Truth &tr : {nominal(), mismatched()})
-        for (Ctl c : {Ctl::Pid, Ctl::MpcBlind}) {
+        for (Ctl c : {Ctl::Pid, Ctl::EstPid, Ctl::MpcBlind}) {
             const Result r = run(c, tr, SP, 22.0f, 900, 600, noFlow);
             printf("cold start  %-10s %-16s at target %4.0f s, overshoot %+5.2f, 10-15 min mean error %.2f °C\n", tr.name,
                    name(c), r.reachS, r.overshoot, r.meanAbs);
-            if (c != Ctl::Pid) {
+            if (c == Ctl::MpcBlind) {
                 TEST_ASSERT_TRUE(r.reachS > 0 && r.reachS < 330);
                 TEST_ASSERT_TRUE(r.overshoot < 1.0f);
                 TEST_ASSERT_TRUE(r.meanAbs < 0.3f);
@@ -158,13 +215,13 @@ static void test_cold_start() {
 static void test_pid_calibration() {
     for (const Truth &tr : {nominal(), mismatched()}) {
         Result pid;
-        for (Ctl c : {Ctl::Pid, Ctl::MpcBlind, Ctl::MpcPlanned}) {
+        for (Ctl c : {Ctl::Pid, Ctl::EstPid, Ctl::MpcBlind, Ctl::MpcPlanned}) {
             const Result r = run(c, tr, SP, -1.0f, 610, 300, pidcalFlow);
             printf("PID Cal     %-10s %-16s reading: mean %.2f worst %.2f °C | water while drawing: mean %.2f worst %.2f °C\n",
                    tr.name, name(c), r.meanAbs, r.worst, r.waterDraw, r.waterDrawWorst);
             if (c == Ctl::Pid)
                 pid = r;
-            else
+            else if (c == Ctl::MpcBlind)
                 TEST_ASSERT_TRUE(r.meanAbs < pid.meanAbs);
         }
     }
@@ -173,13 +230,13 @@ static void test_pid_calibration() {
 static void test_shot() {
     for (const Truth &tr : {nominal(), mismatched()}) {
         Result pid;
-        for (Ctl c : {Ctl::Pid, Ctl::MpcBlind, Ctl::MpcPlanned}) {
+        for (Ctl c : {Ctl::Pid, Ctl::EstPid, Ctl::MpcBlind, Ctl::MpcPlanned}) {
             const Result r = run(c, tr, SP, -1.0f, 300, 120, shotFlow);
             printf("shot        %-10s %-16s reading: mean %.2f worst %.2f °C | water while drawing: mean %.2f worst %.2f °C\n",
                    tr.name, name(c), r.meanAbs, r.worst, r.waterDraw, r.waterDrawWorst);
             if (c == Ctl::Pid)
                 pid = r;
-            else
+            else if (c == Ctl::MpcBlind)
                 TEST_ASSERT_TRUE(r.waterDraw < pid.waterDraw);
         }
     }

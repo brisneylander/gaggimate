@@ -6,8 +6,9 @@
 # the statically-allocated Payload[] small.
 gaggimate.Frame.payloads max_count:6
 
-# Per-boiler readings inside SensorData (one today; room for multi-boiler).
-gaggimate.SensorData.boilers max_count:4
+# Per-boiler readings inside SensorData: brew and steam. Was 4; with the MPC fields (La Simona 18) four made SensorData
+# the largest payload and a decoded Frame ~1.1 KB, enough to overflow the BLE host task (4 KB) on the controller.
+gaggimate.SensorData.boilers max_count:2
 
 # LED channels driven in one LedControl message (8 Alba outputs plus system and barista lights).
 gaggimate.LedControl.channels max_count:10

@@ -136,14 +136,19 @@ bool Endpoint::encodeFrame(const gm::Frame &frame, uint8_t *buf, size_t bufSize,
     return true;
 }
 
+// Runs on the transport (BLE) thread: the Frame is a member, not a local, so the host task's small stack isn't spent on
+// it (La Simona 18's larger SensorData made a local Frame overflow it and the controller restart every few seconds).
 void Endpoint::sendAck(uint32_t id) {
-    gm::Frame frame = gaggimate_Frame_init_zero;
-    frame.id = 0; // ACKs are never themselves acknowledged
-    frame.ack = id;
-    frame.payloads_count = 0;
     uint8_t buf[16];
     size_t len = 0;
-    if (encodeFrame(frame, buf, sizeof(buf), &len))
+    lock();
+    memset(&_ackFrame, 0, sizeof(_ackFrame));
+    _ackFrame.id = 0; // ACKs are never themselves acknowledged
+    _ackFrame.ack = id;
+    _ackFrame.payloads_count = 0;
+    const bool ok = encodeFrame(_ackFrame, buf, sizeof(buf), &len);
+    unlock();
+    if (ok)
         _transport.send(buf, len);
 }
 

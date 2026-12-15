@@ -691,6 +691,10 @@ msgstr "冲煮进度 - {windowSeconds}s 视图"
 msgid "Brew Status Display"
 msgstr "冲煮状态显示"
 
+#: src/pages/Settings/tabs/BrewControlSection.jsx
+msgid "Brew Temperature Control"
+msgstr ""
+
 #: src/pages/ShotAnalyzer/services/analyzer/exitReasons.js
 #: src/pages/ShotHistory/HistoryCard.jsx
 msgid "Brewed by Time"
@@ -1066,6 +1070,10 @@ msgstr "连接中…"
 #: src/pages/DashboardSettings/index.jsx
 msgid "Control Column Style"
 msgstr "控制列样式"
+
+#: src/pages/Settings/tabs/BrewControlSection.jsx
+msgid "Controller"
+msgstr ""
 
 #: src/pages/Settings/tabs/SystemTab.jsx
 msgid "Controller Connection"
@@ -1869,6 +1877,10 @@ msgstr "展开萃取详情"
 msgid "Expand statistics toolbar"
 msgstr "展开统计工具栏"
 
+#: src/pages/Settings/tabs/BrewControlSection.jsx
+msgid "Experimental. The model is fitted to one Rancilio Silvia V4: on another machine, use shadow mode first."
+msgstr ""
+
 #: src/pages/ShotAnalyzer/components/shotChart/controls/chartReplayControls.jsx
 msgid "Explain WebM export"
 msgstr "WebM 导出说明"
@@ -2419,6 +2431,10 @@ msgstr "主机名"
 #: src/pages/Settings/tabs/MachineTab.jsx
 msgid "How many ml/s to pump into the boiler during steaming"
 msgstr "打蒸汽时向锅炉泵入的流量 (ml/s)"
+
+#: src/pages/Settings/tabs/BrewControlSection.jsx
+msgid "How much the controller avoids changing the heater power: higher is smoother and slower. 0 uses the default (20)."
+msgstr ""
 
 #: src/pages/Settings/tabs/MachineTab.jsx
 msgid "HX711 Sample Rate"
@@ -2977,6 +2993,14 @@ msgstr "模式"
 #: src/utils/panelDefinitions.js
 msgid "Mode Selector"
 msgstr "模式选择器"
+
+#: src/pages/Settings/tabs/BrewControlSection.jsx
+msgid "Model-predictive (experimental, Rancilio Silvia)"
+msgstr ""
+
+#: src/pages/Settings/tabs/BrewControlSection.jsx
+msgid "Model-predictive control plans the heater a minute and a half ahead with a model of the boiler (built in for a Rancilio Silvia only). Steam always uses the PID, and so does brewing if the model and the sensor disagree."
+msgstr ""
 
 #: src/pages/Settings/tabs/PhysicalButtonsSection.jsx
 msgid "Momentary Buttons"
@@ -3583,6 +3607,10 @@ msgstr "阶段"
 msgid "Physical Buttons"
 msgstr "实体按钮"
 
+#: src/pages/Settings/tabs/BrewControlSection.jsx
+msgid "PID"
+msgstr ""
+
 #: src/pages/Settings/tabs/CalibrationTab.jsx
 msgid "PID Autotune"
 msgstr "PID 自动整定"
@@ -3590,6 +3618,10 @@ msgstr "PID 自动整定"
 #: src/pages/Settings/tabs/MachineTab.jsx
 msgid "PID Values"
 msgstr "PID 参数"
+
+#: src/pages/Settings/tabs/BrewControlSection.jsx
+msgid "PID, model-predictive in shadow (logged, not in control)"
+msgstr ""
 
 #: src/pages/ShotAnalyzer/components/library/LibraryRow.jsx
 msgid "Pin {displayName}"
@@ -5009,6 +5041,7 @@ msgstr "将控制列面板显示为独立卡片，或合并为一张统一卡片
 #: src/pages/Settings/PatchNotes.jsx
 msgid "showing the newest {0}"
 msgstr "显示最新的 {0} 个"
+
 #: src/pages/Statistics/components/StatisticsShotCompareSection.jsx
 msgid "Showing up to 100 latest shots. Refine with filters."
 msgstr "最多显示最近 100 条萃取记录。可使用筛选条件缩小范围。"
@@ -5090,6 +5123,10 @@ msgstr "智能定量"
 #: src/pages/Settings/PluginCard.jsx
 msgid "Smart Grind Plugin"
 msgstr "智能研磨插件"
+
+#: src/pages/Settings/tabs/BrewControlSection.jsx
+msgid "Smoothing"
+msgstr ""
 
 #: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
 msgid "Snapshotting shot history..."

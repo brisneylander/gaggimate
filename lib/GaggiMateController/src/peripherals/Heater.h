@@ -3,6 +3,7 @@
 #include "Autotune/Autotune.h"
 #include "Max31855Thermocouple.h"
 #include "TemperatureSensor.h"
+#include "mpc/BrewMpcController.h"
 #include <SimplePID/SimplePID.h>
 #include <atomic>
 #include <freertos/FreeRTOS.h>
@@ -43,6 +44,15 @@ class Heater {
     void setThermalFeedforward(float *pumpFlowPtr = nullptr, float incomingWaterTemp = 23.0f, int *valveStatusPtr = nullptr);
     void setFeedforwardScale(float combinedKff); // Set combined Kff value (output units per watt)
 
+    // Model-predictive brew control (HeaterSettings.brew_control): 0 = PID, 1 = shadow (PID controls, the MPC computes
+    // and reports), 2 = MPC. The built-in Silvia model (mpc::BREW_MODEL_SILVIA).
+    void setBrewControl(uint32_t mode, float smoothing);
+    struct MpcReport {
+        float waterC, dutyPct, extraLossW;
+        uint8_t mode; // 0 PID (MPC off), 1 PID (shadow), 2 MPC, 3 PID after the MPC fell back
+    };
+    MpcReport getMpcReport() const { return {reportWater, reportDuty, reportLoss, reportMode}; }
+
   private:
     void setupPid();
     void setupAutotune(int testTimeSec, int windowSize, int heaterWattage);
@@ -54,6 +64,7 @@ class Heater {
     void plot(float optimumOutput, float outputScale, uint8_t everyNth);
     float calculateDisturbanceFeedforwardGain();
     float calculateSafetyScaling(float tempError);
+    bool tickMpc(bool heaterOn); // once a second; true when it ran
     TemperatureSensor *sensor;
     uint8_t heaterPin;
     xTaskHandle taskHandle;
@@ -91,6 +102,22 @@ class Heater {
     // Thermal model constants
     static constexpr float WATER_DENSITY = 1.0f;        // g/ml
     static constexpr float WATER_SPECIFIC_HEAT = 4.18f; // J/(g·°C)
+
+    // Model-predictive control. The estimator runs whenever it's enabled, in Standby too, so a warm-up starts knowing how
+    // far the group head has cooled.
+    static constexpr float MPC_MAX_SETPOINT_C = 110.0f; // above: steam, on the PID
+    static constexpr float MPC_DISAGREE_C = 3.0f;       // reading vs the model's expectation...
+    static constexpr int MPC_DISAGREE_S = 30;           // ...for this long: back to the PID until the next Standby
+    std::atomic<uint8_t> brewControl{0};
+    float mpcSmoothing = 0.0f;
+    std::unique_ptr<mpc::BrewMpcEstimator> mpcEstimator;
+    std::unique_ptr<mpc::BrewMpcController> mpcController;
+    unsigned long lastMpcMs = 0;
+    float mpcDuty = 0.0f;
+    bool mpcFellBack = false;
+    int mpcDisagreeS = 0;
+    volatile float reportWater = 0.0f, reportDuty = 0.0f, reportLoss = 0.0f;
+    volatile uint8_t reportMode = 0;
 
     const char *LOG_TAG = "Heater";
     static void loopTask(void *arg);

@@ -691,6 +691,10 @@ msgstr "抽出の進行 - {windowSeconds}s 表示"
 msgid "Brew Status Display"
 msgstr "抽出ステータス表示"
 
+#: src/pages/Settings/tabs/BrewControlSection.jsx
+msgid "Brew Temperature Control"
+msgstr ""
+
 #: src/pages/ShotAnalyzer/services/analyzer/exitReasons.js
 #: src/pages/ShotHistory/HistoryCard.jsx
 msgid "Brewed by Time"
@@ -1066,6 +1070,10 @@ msgstr "接続中…"
 #: src/pages/DashboardSettings/index.jsx
 msgid "Control Column Style"
 msgstr "コントロール列のスタイル"
+
+#: src/pages/Settings/tabs/BrewControlSection.jsx
+msgid "Controller"
+msgstr ""
 
 #: src/pages/Settings/tabs/SystemTab.jsx
 msgid "Controller Connection"
@@ -1869,6 +1877,10 @@ msgstr "ショットの詳細を展開"
 msgid "Expand statistics toolbar"
 msgstr "統計ツールバーを展開"
 
+#: src/pages/Settings/tabs/BrewControlSection.jsx
+msgid "Experimental. The model is fitted to one Rancilio Silvia V4: on another machine, use shadow mode first."
+msgstr ""
+
 #: src/pages/ShotAnalyzer/components/shotChart/controls/chartReplayControls.jsx
 msgid "Explain WebM export"
 msgstr "WebM エクスポートについて"
@@ -2419,6 +2431,10 @@ msgstr "ホスト名"
 #: src/pages/Settings/tabs/MachineTab.jsx
 msgid "How many ml/s to pump into the boiler during steaming"
 msgstr "スチーム中にボイラーへ送る水量 (ml/s)"
+
+#: src/pages/Settings/tabs/BrewControlSection.jsx
+msgid "How much the controller avoids changing the heater power: higher is smoother and slower. 0 uses the default (20)."
+msgstr ""
 
 #: src/pages/Settings/tabs/MachineTab.jsx
 msgid "HX711 Sample Rate"
@@ -2977,6 +2993,14 @@ msgstr "モード"
 #: src/utils/panelDefinitions.js
 msgid "Mode Selector"
 msgstr "モード選択"
+
+#: src/pages/Settings/tabs/BrewControlSection.jsx
+msgid "Model-predictive (experimental, Rancilio Silvia)"
+msgstr ""
+
+#: src/pages/Settings/tabs/BrewControlSection.jsx
+msgid "Model-predictive control plans the heater a minute and a half ahead with a model of the boiler (built in for a Rancilio Silvia only). Steam always uses the PID, and so does brewing if the model and the sensor disagree."
+msgstr ""
 
 #: src/pages/Settings/tabs/PhysicalButtonsSection.jsx
 msgid "Momentary Buttons"
@@ -3583,6 +3607,10 @@ msgstr "フェーズ"
 msgid "Physical Buttons"
 msgstr "物理ボタン"
 
+#: src/pages/Settings/tabs/BrewControlSection.jsx
+msgid "PID"
+msgstr ""
+
 #: src/pages/Settings/tabs/CalibrationTab.jsx
 msgid "PID Autotune"
 msgstr "PID オートチューン"
@@ -3590,6 +3618,10 @@ msgstr "PID オートチューン"
 #: src/pages/Settings/tabs/MachineTab.jsx
 msgid "PID Values"
 msgstr "PID 値"
+
+#: src/pages/Settings/tabs/BrewControlSection.jsx
+msgid "PID, model-predictive in shadow (logged, not in control)"
+msgstr ""
 
 #: src/pages/ShotAnalyzer/components/library/LibraryRow.jsx
 msgid "Pin {displayName}"
@@ -5091,6 +5123,10 @@ msgstr "スマートドーシング"
 #: src/pages/Settings/PluginCard.jsx
 msgid "Smart Grind Plugin"
 msgstr "スマートグラインドプラグイン"
+
+#: src/pages/Settings/tabs/BrewControlSection.jsx
+msgid "Smoothing"
+msgstr ""
 
 #: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
 msgid "Snapshotting shot history..."

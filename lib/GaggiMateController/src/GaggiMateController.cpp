@@ -340,6 +340,7 @@ void GaggiMateController::setup() {
             heaterCoordinator->configure(settings.heater_coordination_enabled, settings.handover_ms);
         }
         heater->setFeedforwardScale(settings.kf);
+        heater->setBrewControl(settings.brew_control, settings.mpc_smoothing);
         heater->setTunings(settings.kp, settings.ki, settings.kd);
         if (heater2 != nullptr) {
             heater2->setTunings(settings.steam_kp, settings.steam_ki, settings.steam_kd);
@@ -633,6 +634,11 @@ void GaggiMateController::sendSensorData() {
     p.content.sensor.boilers[0].temperature = this->brewTemperature->read();
     p.content.sensor.boilers[0].pressure = pressure;
     p.content.sensor.boilers[0].power = heaterPower;
+    const Heater::MpcReport mpcReport = heater ? heater->getMpcReport() : Heater::MpcReport{0.0f, 0.0f, 0.0f, 0};
+    p.content.sensor.boilers[0].model_temperature = mpcReport.waterC;
+    p.content.sensor.boilers[0].model_power = mpcReport.dutyPct;
+    p.content.sensor.boilers[0].model_extra_loss = mpcReport.extraLossW;
+    p.content.sensor.boilers[0].control_mode = mpcReport.mode;
     if (_config.capabilites.dualBoiler) {
         p.content.sensor.boilers[1].index = 1;
         p.content.sensor.boilers[1].temperature = this->steamTemperature->read();

@@ -8,6 +8,7 @@ import { Trans, useLingui } from '@lingui/react/macro';
 import { ApiServiceContext, machine } from '../../../services/ApiService.js';
 import Section from '../../../components/Card.jsx';
 import { HeaterCoordinationSection } from './HeaterCoordinationSection.jsx';
+import { BrewControlSection } from './BrewControlSection.jsx';
 import { Tooltip } from '../../../components/Tooltip.jsx';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faCrosshairs } from '@fortawesome/free-solid-svg-icons/faCrosshairs';
@@ -462,6 +463,7 @@ export function MachineTab({ formData, onChange, setField, profiles = [] }) {
           </fieldset>
         </Section>
       )}
+      <BrewControlSection formData={formData} onChange={onChange} />
       <PhysicalButtonsSection formData={formData} onChange={onChange} profiles={profiles} />
       {hardwareScaleAvailable.value && (
         <Section title={t`Scales`}>

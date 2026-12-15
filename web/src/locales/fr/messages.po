@@ -691,6 +691,10 @@ msgstr "Progression de l'extraction - vue {windowSeconds} s"
 msgid "Brew Status Display"
 msgstr "Affichage de l'état d'extraction"
 
+#: src/pages/Settings/tabs/BrewControlSection.jsx
+msgid "Brew Temperature Control"
+msgstr ""
+
 #: src/pages/ShotAnalyzer/services/analyzer/exitReasons.js
 #: src/pages/ShotHistory/HistoryCard.jsx
 msgid "Brewed by Time"
@@ -1066,6 +1070,10 @@ msgstr "Connexion…"
 #: src/pages/DashboardSettings/index.jsx
 msgid "Control Column Style"
 msgstr "Style de la colonne de contrôle"
+
+#: src/pages/Settings/tabs/BrewControlSection.jsx
+msgid "Controller"
+msgstr ""
 
 #: src/pages/Settings/tabs/SystemTab.jsx
 msgid "Controller Connection"
@@ -1869,6 +1877,10 @@ msgstr "Développer les détails du shot"
 msgid "Expand statistics toolbar"
 msgstr "Développer la barre d'outils des statistiques"
 
+#: src/pages/Settings/tabs/BrewControlSection.jsx
+msgid "Experimental. The model is fitted to one Rancilio Silvia V4: on another machine, use shadow mode first."
+msgstr ""
+
 #: src/pages/ShotAnalyzer/components/shotChart/controls/chartReplayControls.jsx
 msgid "Explain WebM export"
 msgstr "Expliquer l'export WebM"
@@ -2419,6 +2431,10 @@ msgstr "Nom d'hôte"
 #: src/pages/Settings/tabs/MachineTab.jsx
 msgid "How many ml/s to pump into the boiler during steaming"
 msgstr "Nombre de ml/s à pomper dans la chaudière pendant la vapeur"
+
+#: src/pages/Settings/tabs/BrewControlSection.jsx
+msgid "How much the controller avoids changing the heater power: higher is smoother and slower. 0 uses the default (20)."
+msgstr ""
 
 #: src/pages/Settings/tabs/MachineTab.jsx
 msgid "HX711 Sample Rate"
@@ -2977,6 +2993,14 @@ msgstr "Mode"
 #: src/utils/panelDefinitions.js
 msgid "Mode Selector"
 msgstr "Sélecteur de mode"
+
+#: src/pages/Settings/tabs/BrewControlSection.jsx
+msgid "Model-predictive (experimental, Rancilio Silvia)"
+msgstr ""
+
+#: src/pages/Settings/tabs/BrewControlSection.jsx
+msgid "Model-predictive control plans the heater a minute and a half ahead with a model of the boiler (built in for a Rancilio Silvia only). Steam always uses the PID, and so does brewing if the model and the sensor disagree."
+msgstr ""
 
 #: src/pages/Settings/tabs/PhysicalButtonsSection.jsx
 msgid "Momentary Buttons"
@@ -3583,6 +3607,10 @@ msgstr "Phases"
 msgid "Physical Buttons"
 msgstr "Boutons physiques"
 
+#: src/pages/Settings/tabs/BrewControlSection.jsx
+msgid "PID"
+msgstr ""
+
 #: src/pages/Settings/tabs/CalibrationTab.jsx
 msgid "PID Autotune"
 msgstr "Autotune PID"
@@ -3590,6 +3618,10 @@ msgstr "Autotune PID"
 #: src/pages/Settings/tabs/MachineTab.jsx
 msgid "PID Values"
 msgstr "Valeurs PID"
+
+#: src/pages/Settings/tabs/BrewControlSection.jsx
+msgid "PID, model-predictive in shadow (logged, not in control)"
+msgstr ""
 
 #: src/pages/ShotAnalyzer/components/library/LibraryRow.jsx
 msgid "Pin {displayName}"
@@ -5009,6 +5041,7 @@ msgstr "Afficher les panneaux de la colonne de contrôle sous forme de cartes s�
 #: src/pages/Settings/PatchNotes.jsx
 msgid "showing the newest {0}"
 msgstr "affichage des {0} plus récents"
+
 #: src/pages/Statistics/components/StatisticsShotCompareSection.jsx
 msgid "Showing up to 100 latest shots. Refine with filters."
 msgstr "Affichage des 100 shots les plus récents au maximum. Affinez avec les filtres."
@@ -5090,6 +5123,10 @@ msgstr "Dosage intelligent"
 #: src/pages/Settings/PluginCard.jsx
 msgid "Smart Grind Plugin"
 msgstr "Plugin Smart Grind"
+
+#: src/pages/Settings/tabs/BrewControlSection.jsx
+msgid "Smoothing"
+msgstr ""
 
 #: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
 msgid "Snapshotting shot history..."

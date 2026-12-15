@@ -24,25 +24,27 @@ class BrewMpcController {
     // The duty (0..1) for the next second. `flowPlan`: planned pump flow (ml/s) for the next seconds (count values,
     // the last held after; nullptr / 0 = none).
     float update(const BrewMpcEstimator &est, float setpointC, const float *flowPlan = nullptr, int flowCount = 0) {
-        float zeroDuty[HORIZON_S] = {};
-        float flow[HORIZON_S];
+        for (int k = 0; k < HORIZON_S; ++k)
+            zeroDuty[k] = 0.0f;
         for (int k = 0; k < HORIZON_S; ++k)
             flow[k] = flowCount > 0 ? flowPlan[k < flowCount ? k : flowCount - 1] : 0.0f;
-        float free[HORIZON_S];
         est.rolloutControlled(HORIZON_S, zeroDuty, flow, HORIZON_S, free);
         // Response to each block at full duty (minus the free response): S[k][j].
         int start = 0;
         for (int j = 0; j < BLOCKS; ++j) {
-            float d[HORIZON_S] = {}, r[HORIZON_S];
-            for (int k = start; k < start + BLOCK_S[j]; ++k)
-                d[k] = 1.0f;
-            est.rolloutControlled(HORIZON_S, d, flow, HORIZON_S, r);
+            for (int k = 0; k < HORIZON_S; ++k)
+                block[k] = (k >= start && k < start + BLOCK_S[j]) ? 1.0f : 0.0f;
+            est.rolloutControlled(HORIZON_S, block, flow, HORIZON_S, r);
             for (int k = 0; k < HORIZON_S; ++k)
                 S[k][j] = r[k] - free[k];
             start += BLOCK_S[j];
         }
         // J(u) = Σk (free_k - sp + Σj S_kj u_j)² + smoothing Σj (u_j - u_{j-1})², u_{-1} = the duty applied last.
-        float H[BLOCKS][BLOCKS] = {}, g[BLOCKS] = {};
+        for (int i = 0; i < BLOCKS; ++i) {
+            g[i] = 0.0f;
+            for (int j = 0; j < BLOCKS; ++j)
+                H[i][j] = 0.0f;
+        }
         for (int k = 0; k < HORIZON_S; ++k) {
             const float e = free[k] - setpointC;
             for (int i = 0; i < BLOCKS; ++i) {
@@ -83,7 +85,10 @@ class BrewMpcController {
     const float *lastPlan() const { return plan; }
 
   private:
+    // Working arrays as members: the heater task's stack is small (~3 KB on the ESP32).
     float S[HORIZON_S][BLOCKS] = {};
+    float zeroDuty[HORIZON_S] = {}, flow[HORIZON_S] = {}, free[HORIZON_S] = {}, block[HORIZON_S] = {}, r[HORIZON_S] = {};
+    float H[BLOCKS][BLOCKS] = {}, g[BLOCKS] = {};
     float plan[BLOCKS] = {};
     float lastDuty = 0.0f;
 };

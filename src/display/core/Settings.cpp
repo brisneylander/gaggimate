@@ -221,6 +221,10 @@ void Settings::setSteamPid(const String &pid) { steamPid.set(pid); }
 
 void Settings::setHeaterCoordinationEnabled(bool enabled) { heaterCoordinationEnabled.set(enabled); }
 
+void Settings::setBrewControl(int mode) { brewControl.set(std::clamp(mode, 0, 2)); }
+
+void Settings::setMpcSmoothing(float smoothing) { mpcSmoothing.set(std::clamp(smoothing, 0.0f, 1000.0f)); }
+
 void Settings::setHeaterHandoverMs(int handoverMs) {
     heaterHandoverMs.set(std::clamp(handoverMs, MIN_HEATER_HANDOVER_MS, MAX_HEATER_HANDOVER_MS));
 }

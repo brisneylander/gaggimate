@@ -977,7 +977,8 @@ void Controller::setHeaterSettings() {
     float steamPid[3];
     parseFloatCsv(settings.getSteamPid(), steamPid, 3, 0.0f);
     comms.sendHeaterSettings(pid[0], pid[1], pid[2], pid[3], settings.isHeaterCoordinationEnabled(),
-                             static_cast<uint32_t>(settings.getHeaterHandoverMs()), steamPid[0], steamPid[1], steamPid[2]);
+                             static_cast<uint32_t>(settings.getHeaterHandoverMs()), steamPid[0], steamPid[1], steamPid[2],
+                             static_cast<uint32_t>(settings.getBrewControl()), settings.getMpcSmoothing());
 }
 
 int Controller::getTargetGrindDuration() const { return settings.getTargetGrindDuration(); }

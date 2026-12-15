@@ -227,6 +227,9 @@ class Settings {
     double getGrindDelay() const { return grindDelay.get(); }
     bool isDelayAdjust() const { return delayAdjust.get(); }
     bool isHeaterCoordinationEnabled() const { return heaterCoordinationEnabled.get(); }
+    // Brew boiler control (HeaterSettings.brew_control): 0 PID, 1 MPC shadow, 2 MPC; and the MPC's smoothing (0 = default).
+    int getBrewControl() const { return brewControl.get(); }
+    float getMpcSmoothing() const { return mpcSmoothing.get(); }
     int getHeaterHandoverMs() const { return heaterHandoverMs.get(); }
     String getMachineProfileSelection() const { return machineProfileSelection.get(); }
     bool setMachineProfileSelection(const String &v);
@@ -396,6 +399,8 @@ class Settings {
     void setPid(const String &pid);
     void setSteamPid(const String &pid);
     void setHeaterCoordinationEnabled(bool enabled);
+    void setBrewControl(int mode);
+    void setMpcSmoothing(float smoothing);
     void setHeaterHandoverMs(int handoverMs);
     void setPumpModelCoeffs(const String &pumpModelCoeffs);
     void setPumpSlipCoeffs(const String &pumpSlipCoeffs);
@@ -585,6 +590,8 @@ class Settings {
     Property<int> historyIndex{registry, "hi", 0};
 
     Property<bool> heaterCoordinationEnabled{registry, "hco", true};
+    Property<int> brewControl{registry, "bctl", 0};
+    Property<float> mpcSmoothing{registry, "mpsm", 0.0f};
     Property<int> heaterHandoverMs{registry, "hcg", DEFAULT_HEATER_HANDOVER_MS};
 
     Property<String> setupStep{registry, "setup_step", "machine"};

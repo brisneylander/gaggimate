@@ -16,7 +16,8 @@ Heater::Heater(TemperatureSensor *sensor, uint8_t heaterPin, const heater_error_
 void Heater::setup() {
     pinMode(heaterPin, OUTPUT);
     setupPid();
-    xTaskCreate(loopTask, "Heater::loop", configMINIMAL_STACK_SIZE * 4, this, 1, &taskHandle);
+    // * 8 (was * 4): headroom for the model-predictive controller's rollouts.
+    xTaskCreate(loopTask, "Heater::loop", configMINIMAL_STACK_SIZE * 8, this, 1, &taskHandle);
 }
 
 void Heater::setupPid() {
@@ -48,6 +49,8 @@ void Heater::loop() {
         simplePid->setMode(SimplePID::Control::manual);
         requestOutput(false);
         temperature = sensor->read();
+        if (!sensor->isErrorState())
+            tickMpc(false);
         return;
     }
     simplePid->setMode(SimplePID::Control::automatic);
@@ -125,12 +128,74 @@ void Heater::loopPid() {
         simplePid->setDisturbanceFeedforward(0.0f, 0.0f);
     }
 
+    const bool mpcRan = tickMpc(true);
+    const bool mpcControls = brewControl.load() == 2 && !mpcFellBack && mpcController && setpoint < MPC_MAX_SETPOINT_C;
+    if (mpcControls) {
+        if (mpcRan) {
+            output = mpcDuty * TUNER_OUTPUT_SPAN;
+            plot(output, 1.0f, 1);
+        }
+        simplePid->reset(); // the PID takes over cleanly if the MPC hands back
+        return;
+    }
+
     // Now run PID with proper feedforward integrated
     bool pidUpdated = simplePid->update();
 
     if (pidUpdated) {
         plot(output, 1.0f, 1);
     }
+}
+
+void Heater::setBrewControl(uint32_t mode, float smoothing) {
+    brewControl = static_cast<uint8_t>(mode <= 2 ? mode : 0);
+    mpcSmoothing = smoothing;
+}
+
+bool Heater::tickMpc(bool heaterOn) {
+    const uint8_t mode = brewControl.load();
+    if (mode == 0) {
+        reportMode = 0;
+        return false;
+    }
+    const unsigned long now = millis();
+    if (mpcEstimator && now - lastMpcMs < 1000UL)
+        return false;
+    if (!mpcEstimator) {
+        mpcEstimator = std::make_unique<mpc::BrewMpcEstimator>(mpc::BREW_MODEL_SILVIA);
+        mpcController = std::make_unique<mpc::BrewMpcController>();
+        mpcEstimator->reset(temperature, temperature < 60.0f);
+        lastMpcMs = now;
+        return false;
+    }
+    lastMpcMs = now;
+    if (mpcSmoothing > 0.0f)
+        mpcController->smoothing = mpcSmoothing;
+    const float applied = heaterOn ? output / TUNER_OUTPUT_SPAN : 0.0f; // over the second just ended
+    const float flow = pumpFlowRate != nullptr && *pumpFlowRate > 0.0f ? *pumpFlowRate : 0.0f;
+    mpcEstimator->update(temperature, applied, flow);
+    mpcDisagreeS = std::fabs(mpcEstimator->innovation()) > MPC_DISAGREE_C ? mpcDisagreeS + 1 : 0;
+    if (mode == 2 && !mpcFellBack && mpcDisagreeS >= MPC_DISAGREE_S) {
+        mpcFellBack = true;
+        ESP_LOGW(LOG_TAG, "MPC: reading and model disagree by %.1f °C for %d s, back to the PID until Standby",
+                 mpcEstimator->innovation(), mpcDisagreeS);
+    }
+    if (!heaterOn) {
+        // Standby: start the next warm-up afresh.
+        mpcFellBack = false;
+        mpcController->reset(0.0f);
+        mpcDuty = 0.0f;
+    } else if (setpoint < MPC_MAX_SETPOINT_C) {
+        mpcDuty = mpcController->update(*mpcEstimator, setpoint, &flow, 1);
+    } else {
+        mpcDuty = 0.0f;
+        mpcController->reset(applied);
+    }
+    reportWater = mpcEstimator->controlledC();
+    reportDuty = mpcDuty * 100.0f;
+    reportLoss = mpcEstimator->extraLossW();
+    reportMode = mode == 1 ? 1 : (mpcFellBack || setpoint >= MPC_MAX_SETPOINT_C ? 3 : 2);
+    return true;
 }
 
 void Heater::loopAutotune() {

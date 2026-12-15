@@ -524,6 +524,10 @@ void WebUIPlugin::handleSettings(AsyncWebServerRequest *request) const {
                 settings->setPreferredScaleSource(request->arg("preferredScaleSource"));
             if (request->hasArg("heaterCoordinationEnabled"))
                 settings->setHeaterCoordinationEnabled(parseBoolArg(request->arg("heaterCoordinationEnabled")));
+            if (request->hasArg("brewControl"))
+                settings->setBrewControl(request->arg("brewControl").toInt());
+            if (request->hasArg("mpcSmoothing"))
+                settings->setMpcSmoothing(request->arg("mpcSmoothing").toFloat());
             if (request->hasArg("heaterHandoverMs"))
                 settings->setHeaterHandoverMs(request->arg("heaterHandoverMs").toInt());
             if (request->hasArg("steamPid"))
@@ -784,6 +788,8 @@ void WebUIPlugin::handleSettings(AsyncWebServerRequest *request) const {
     doc["haPort"] = settings.getHomeAssistantPort();
     doc["haTopic"] = settings.getHomeAssistantTopic();
     doc["heaterCoordinationEnabled"] = settings.isHeaterCoordinationEnabled();
+    doc["brewControl"] = settings.getBrewControl();
+    doc["mpcSmoothing"] = settings.getMpcSmoothing();
     doc["heaterHandoverMs"] = settings.getHeaterHandoverMs();
     doc["pid"] = settings.getPid();
     doc["steamPid"] = settings.getSteamPid();

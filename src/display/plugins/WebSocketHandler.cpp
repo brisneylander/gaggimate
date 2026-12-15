@@ -496,6 +496,15 @@ void WebSocketHandler::publishTelemetry() {
     statusDoc["lat"] = -1; // BLE round-trip latency (ms); -1 = not yet measured
     statusDoc["pw"] = controller->getCurrentPumpPower();
     statusDoc["hp"] = round_to(controller->getCurrentHeaterPower(), 3);
+    // Model-predictive control, when enabled: model water (mw), the duty the MPC wants (mp, %), its learned extra loss
+    // (ml, W), and who has control (mc: 1 PID with MPC shadow, 2 MPC, 3 PID after the MPC fell back).
+    const auto mpcReport = controller->getClientController()->getMpcReport();
+    if (mpcReport.mode > 0) {
+        statusDoc["mw"] = round_to(mpcReport.waterC, 2);
+        statusDoc["mp"] = round_to(mpcReport.dutyPct, 1);
+        statusDoc["ml"] = round_to(mpcReport.extraLossW, 1);
+        statusDoc["mc"] = mpcReport.mode;
+    }
     // Link carrying the controller session; rssi only means something on BLE.
     const LinkType link = controller->getClientController()->getLinkType();
     statusDoc["lnk"] = link == LinkType::Uart ? "uart" : link == LinkType::Ble ? "ble" : "none";

@@ -62,7 +62,7 @@ constexpr BrewMpcModel BREW_MODEL_SILVIA = {
     17.2f,   // probeLagS
     0,       // deadSteps  — the delay is on the sensor (probeDeadS)
     15.0f,   // flowPersistS
-    2.0f,    // learnWPerKS
+    0.3f,    // learnWPerKS — random walk of the learned extra loss, W per s
     MpcNode::Body,
     MpcNode::Water,
     MpcNode::Water,

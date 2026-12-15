@@ -1,0 +1,194 @@
+// BrewMpcController in closed loop on a simulated Silvia, against the stock GaggiMate PID (Silvia gains, no
+// feedforward), through the cases the heater was tested on: a cold start, the PID Calibration profile and a shot.
+// The simulated boiler is BrewMpcPlant; the controllers see only the sensor (0.25 °C steps) and the pump model's flow.
+// "Mismatched" is a boiler the model doesn't describe exactly: more loss, the portafilter in, warmer tank water, and
+// 20 % less real flow than the pump model says (what the fit's 18 °C inlet suggests).
+#include <unity.h>
+
+#define constrain(x, lo, hi) ((x) < (lo) ? (lo) : ((x) > (hi) ? (hi) : (x)))
+#define PI 3.14159265358979323846
+#define ESP_LOGV(...)
+static unsigned long fakeMillis = 0;
+static unsigned long millis() { return fakeMillis; }
+#include "SimplePID/SimplePID.cpp"
+
+#include "mpc/BrewMpcController.h"
+
+#include <cmath>
+#include <cstdio>
+#include <functional>
+
+using namespace mpc;
+
+void setUp() {}
+void tearDown() {}
+
+struct Truth {
+    const char *name;
+    BrewMpcModel m;
+    float flowScale; // real flow / the pump model's
+    bool portafilter;
+};
+static Truth nominal() { return {"nominal", BREW_MODEL_SILVIA, 1.0f, false}; }
+static Truth mismatched() {
+    BrewMpcModel m = BREW_MODEL_SILVIA;
+    m.lossWPerK = 0.3f;          // ~22 W more loss at brew temperature
+    m.portafilterJPerK = 220.0f; // locked in throughout
+    m.inletC = 25.0f;
+    return {"mismatched", m, 0.8f, true};
+}
+
+enum class Ctl { Pid, MpcBlind, MpcPlanned };
+static const char *name(Ctl c) { return c == Ctl::Pid ? "stock PID" : (c == Ctl::MpcBlind ? "MPC" : "MPC + flow plan"); }
+
+struct Result {
+    float reachS = -1, overshoot = 0, meanAbs = 0, worst = 0, waterDraw = 0, waterDrawWorst = 0;
+};
+
+// Run `seconds` at `sp` (sensor °C). start < 0: settled at sp; else cold at `start`. flow(t): the pump model's flow
+// (ml/s) in second t. Error statistics over [statFrom, end); water during draws: the true water while flowing.
+static Result run(Ctl ctl, const Truth &tr, float sp, float start, int seconds, int statFrom,
+                  const std::function<float(int)> &flow) {
+    BrewMpcPlant plant(tr.m);
+    float duty = 0.0f;
+    if (start < 0)
+        duty = plant.settle(sp) / tr.m.heaterW;
+    else
+        plant.reset(start);
+    BrewMpcEstimator est(BREW_MODEL_SILVIA);
+    est.reset(start < 0 ? sp : start, start >= 0);
+    BrewMpcController mpc;
+    mpc.reset(duty);
+    float out = duty * 1000.0f, temp = plant.reading(), setp = sp;
+    SimplePID pid(&out, &temp, &setp);
+    pid.setSamplingFrequency(1.0f);
+    pid.setCtrlOutputLimits(0.0f, 1000.0f);
+    pid.activateSetPointFilter(false);
+    pid.activateFeedForward(false);
+    pid.setControllerPIDGains(112.315f, 0.658f, 1436.887f, 0.0f);
+    pid.reset();
+    pid.setMode(SimplePID::Control::automatic);
+    Result r;
+    double sumAbs = 0, sumDraw = 0;
+    int n = 0, nDraw = 0;
+    bool reached = start < 0;
+    for (int t = 0; t < seconds; ++t) {
+        const float reading = std::floor(plant.reading() * 4.0f) / 4.0f;
+        if (t > 0)
+            est.update(reading, duty, flow(t - 1), tr.portafilter);
+        if (ctl == Ctl::Pid) {
+            temp = reading;
+            fakeMillis += 1000;
+            pid.update();
+            duty = out / 1000.0f;
+        } else if (ctl == Ctl::MpcPlanned) {
+            float plan[BrewMpcController::HORIZON_S];
+            for (int k = 0; k < BrewMpcController::HORIZON_S; ++k)
+                plan[k] = flow(t + k);
+            duty = mpc.update(est, sp, plan, BrewMpcController::HORIZON_S);
+        } else {
+            const float now = flow(t > 0 ? t - 1 : 0); // only the flow seen so far, held
+            duty = mpc.update(est, sp, &now, 1);
+        }
+        const float f = flow(t);
+        for (int k = 0; k < 4; ++k)
+            plant.step(duty, f * tr.flowScale, tr.portafilter);
+        if (!reached && reading >= sp - 0.5f) {
+            reached = true;
+            r.reachS = t;
+        }
+        if (reached)
+            r.overshoot = std::fmax(r.overshoot, reading - sp);
+        if (t >= statFrom) {
+            const float e = std::fabs(reading - sp);
+            sumAbs += e;
+            r.worst = std::fmax(r.worst, e);
+            ++n;
+            if (f > 0.0f) {
+                const float we = std::fabs(plant.waterC() - sp);
+                sumDraw += we;
+                r.waterDrawWorst = std::fmax(r.waterDrawWorst, we);
+                ++nDraw;
+            }
+        }
+    }
+    r.meanAbs = n ? sumAbs / n : 0;
+    r.waterDraw = nDraw ? sumDraw / nDraw : 0;
+    return r;
+}
+
+// mdwasp's PID Calibration profile after a 300 s hold: 1.5 ml/s for 5 s and 30 s, 3 ml/s for 5 s and 30 s, 60 s rests.
+static float pidcalFlow(int t) {
+    const int s = t - 300;
+    if (s < 0)
+        return 0.0f;
+    if (s < 5)
+        return 1.5f;
+    if (s >= 65 && s < 95)
+        return 1.5f;
+    if (s >= 155 && s < 160)
+        return 3.0f;
+    if (s >= 220 && s < 250)
+        return 3.0f;
+    return 0.0f;
+}
+// A shot from a settled boiler at 120 s: 8 s preinfusion at 2 ml/s, then 25 s at 2.5 ml/s.
+static float shotFlow(int t) {
+    const int s = t - 120;
+    return s < 0 ? 0.0f : (s < 8 ? 2.0f : (s < 33 ? 2.5f : 0.0f));
+}
+static float noFlow(int) { return 0.0f; }
+
+static const float SP = 96.0f; // a 90 °C profile with the Silvia's 6 °C offset
+
+static void test_cold_start() {
+    for (const Truth &tr : {nominal(), mismatched()})
+        for (Ctl c : {Ctl::Pid, Ctl::MpcBlind}) {
+            const Result r = run(c, tr, SP, 22.0f, 900, 600, noFlow);
+            printf("cold start  %-10s %-16s at target %4.0f s, overshoot %+5.2f, 10-15 min mean error %.2f °C\n", tr.name,
+                   name(c), r.reachS, r.overshoot, r.meanAbs);
+            if (c != Ctl::Pid) {
+                TEST_ASSERT_TRUE(r.reachS > 0 && r.reachS < 330);
+                TEST_ASSERT_TRUE(r.overshoot < 1.0f);
+                TEST_ASSERT_TRUE(r.meanAbs < 0.3f);
+            }
+        }
+}
+
+static void test_pid_calibration() {
+    for (const Truth &tr : {nominal(), mismatched()}) {
+        Result pid;
+        for (Ctl c : {Ctl::Pid, Ctl::MpcBlind, Ctl::MpcPlanned}) {
+            const Result r = run(c, tr, SP, -1.0f, 610, 300, pidcalFlow);
+            printf("PID Cal     %-10s %-16s reading: mean %.2f worst %.2f °C | water while drawing: mean %.2f worst %.2f °C\n",
+                   tr.name, name(c), r.meanAbs, r.worst, r.waterDraw, r.waterDrawWorst);
+            if (c == Ctl::Pid)
+                pid = r;
+            else
+                TEST_ASSERT_TRUE(r.meanAbs < pid.meanAbs);
+        }
+    }
+}
+
+static void test_shot() {
+    for (const Truth &tr : {nominal(), mismatched()}) {
+        Result pid;
+        for (Ctl c : {Ctl::Pid, Ctl::MpcBlind, Ctl::MpcPlanned}) {
+            const Result r = run(c, tr, SP, -1.0f, 300, 120, shotFlow);
+            printf("shot        %-10s %-16s reading: mean %.2f worst %.2f °C | water while drawing: mean %.2f worst %.2f °C\n",
+                   tr.name, name(c), r.meanAbs, r.worst, r.waterDraw, r.waterDrawWorst);
+            if (c == Ctl::Pid)
+                pid = r;
+            else
+                TEST_ASSERT_TRUE(r.waterDraw < pid.waterDraw);
+        }
+    }
+}
+
+int main(int, char **) {
+    UNITY_BEGIN();
+    RUN_TEST(test_cold_start);
+    RUN_TEST(test_pid_calibration);
+    RUN_TEST(test_shot);
+    return UNITY_END();
+}

@@ -192,6 +192,31 @@ class BrewMpcEstimator {
         return s[3];
     }
 
+    // The controlled store (controlAt) for each of the next `seconds` seconds, from the state now, if the heater and pump
+    // follow `duty` / `flow` (one value per second from now; past the end, the last value). out[k] is the value at the
+    // end of second k. The heater's dead time takes the first seconds' duty from the history.
+    void rolloutControlled(int seconds, const float *duty, const float *flow, int count, float *out) const {
+        float s[N];
+        for (int i = 0; i < N; ++i)
+            s[i] = now[i];
+        for (int k = 0; k < seconds; ++k) {
+            const int fi = count > 0 ? (k < count ? k : count - 1) : -1;
+            const Input u = {fi >= 0 ? duty[fi] : 0.0f, fi >= 0 ? flow[fi] : 0.0f, false};
+            float hd;
+            if (k < heaterDelayS)
+                hd = inputAt(heaterDelayS - k).duty;
+            else {
+                const int g = k - heaterDelayS;
+                hd = count > 0 ? duty[g < count ? g : count - 1] : 0.0f;
+            }
+            float o[N];
+            stepPast(s, hd, u, o);
+            for (int i = 0; i < N; ++i)
+                s[i] = o[i];
+            out[k] = m.controlAt == MpcNode::Water ? s[1] : s[0];
+        }
+    }
+
     const BrewMpcModel &model() const { return m; }
 
   private:

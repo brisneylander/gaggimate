@@ -42,7 +42,7 @@ static Truth mismatched() {
     return {"mismatched", m, 0.8f, true};
 }
 
-enum class Ctl { Pid, LaSimona, EstPid, MpcBlind, MpcPlanned };
+enum class Ctl { Pid, LaSimona, EstPid, MpcBlind, MpcPlay, MpcPlanned };
 static const char *name(Ctl c) {
     switch (c) {
     case Ctl::Pid:
@@ -53,6 +53,8 @@ static const char *name(Ctl c) {
         return "estimator + PID";
     case Ctl::MpcBlind:
         return "MPC";
+    case Ctl::MpcPlay:
+        return "MPC + plan from play";
     default:
         return "MPC + flow plan";
     }
@@ -180,7 +182,7 @@ struct Result {
 // Run `seconds` at `sp` (sensor °C). start < 0: settled at sp; else cold at `start`. flow(t): the pump model's flow
 // (ml/s) in second t. Error statistics over [statFrom, end); water during draws: the true water while flowing.
 static Result run(Ctl ctl, const Truth &tr, float sp, float start, int seconds, int statFrom,
-                  const std::function<float(int)> &flow) {
+                  const std::function<float(int)> &flow, const std::function<float(int, int)> &playPlan = nullptr) {
     BrewMpcPlant plant(tr.m);
     float duty = 0.0f;
     if (start < 0)
@@ -240,6 +242,13 @@ static Result run(Ctl ctl, const Truth &tr, float sp, float start, int seconds, 
             fakeMillis += 1000;
             pid.update();
             duty = out / 1000.0f;
+        } else if (ctl == Ctl::MpcPlay) {
+            // What the display could send once play is pressed: the profile's flow from then on (exact in flow phases,
+            // estimated in pressure phases), nothing before.
+            float plan[BrewMpcController::HORIZON_S];
+            for (int k = 0; k < BrewMpcController::HORIZON_S; ++k)
+                plan[k] = playPlan ? playPlan(t, t + k) : 0.0f;
+            duty = mpc.update(est, sp, plan, BrewMpcController::HORIZON_S);
         } else if (ctl == Ctl::MpcPlanned) {
             float plan[BrewMpcController::HORIZON_S];
             for (int k = 0; k < BrewMpcController::HORIZON_S; ++k)
@@ -298,6 +307,17 @@ static float shotFlow(int t) {
 }
 static float noFlow(int) { return 0.0f; }
 
+// Plans from play. PID Calibration: play pressed at t = 0 and every draw is flow-controlled, so the plan is exact from
+// then on. Shot: play pressed at 120 s as the pump starts; the 8 s preinfusion (2 ml/s, flow-controlled) is exact, the
+// main phase is pressure-controlled, so its flow is a guess (2.0 ml/s against 2.5 real) for the expected 25 s.
+static float pidcalPlay(int now, int t) { return now >= 0 ? pidcalFlow(t) : 0.0f; }
+static float shotPlay(int now, int t) {
+    if (now < 120)
+        return 0.0f;
+    const int s = t - 120;
+    return s < 0 ? 0.0f : (s < 8 ? 2.0f : (s < 33 ? 2.0f : 0.0f));
+}
+
 static const float SP = 96.0f; // a 90 °C profile with the Silvia's 6 °C offset
 
 static void test_cold_start() {
@@ -317,8 +337,8 @@ static void test_cold_start() {
 static void test_pid_calibration() {
     for (const Truth &tr : {nominal(), mismatched()}) {
         Result pid;
-        for (Ctl c : {Ctl::Pid, Ctl::LaSimona, Ctl::EstPid, Ctl::MpcBlind, Ctl::MpcPlanned}) {
-            const Result r = run(c, tr, SP, -1.0f, 610, 300, pidcalFlow);
+        for (Ctl c : {Ctl::Pid, Ctl::LaSimona, Ctl::EstPid, Ctl::MpcBlind, Ctl::MpcPlay, Ctl::MpcPlanned}) {
+            const Result r = run(c, tr, SP, -1.0f, 610, 300, pidcalFlow, pidcalPlay);
             printf("PID Cal     %-10s %-16s reading: mean %.2f worst %.2f °C | water while drawing: mean %.2f worst %.2f °C\n",
                    tr.name, name(c), r.meanAbs, r.worst, r.waterDraw, r.waterDrawWorst);
             if (c == Ctl::Pid)
@@ -332,8 +352,8 @@ static void test_pid_calibration() {
 static void test_shot() {
     for (const Truth &tr : {nominal(), mismatched()}) {
         Result pid;
-        for (Ctl c : {Ctl::Pid, Ctl::LaSimona, Ctl::EstPid, Ctl::MpcBlind, Ctl::MpcPlanned}) {
-            const Result r = run(c, tr, SP, -1.0f, 300, 120, shotFlow);
+        for (Ctl c : {Ctl::Pid, Ctl::LaSimona, Ctl::EstPid, Ctl::MpcBlind, Ctl::MpcPlay, Ctl::MpcPlanned}) {
+            const Result r = run(c, tr, SP, -1.0f, 300, 120, shotFlow, shotPlay);
             printf("shot        %-10s %-16s reading: mean %.2f worst %.2f °C | water while drawing: mean %.2f worst %.2f °C\n",
                    tr.name, name(c), r.meanAbs, r.worst, r.waterDraw, r.waterDrawWorst);
             if (c == Ctl::Pid)

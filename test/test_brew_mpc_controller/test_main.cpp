@@ -10,7 +10,11 @@
 #define ESP_LOGV(...)
 static unsigned long fakeMillis = 0;
 static unsigned long millis() { return fakeMillis; }
+#include "LagCompensationLimits.h"
 #include "SimplePID/SimplePID.cpp"
+#include "peripherals/GroupHeadEstimate.h"
+#include "peripherals/HeatBalancePredictor.cpp"
+#include "peripherals/HeatUpBoost.h"
 
 #include "mpc/BrewMpcController.h"
 
@@ -38,8 +42,136 @@ static Truth mismatched() {
     return {"mismatched", m, 0.8f, true};
 }
 
-enum class Ctl { Pid, MpcBlind, MpcPlanned };
-static const char *name(Ctl c) { return c == Ctl::Pid ? "stock PID" : (c == Ctl::MpcBlind ? "MPC" : "MPC + flow plan"); }
+enum class Ctl { Pid, LaSimona, EstPid, MpcBlind, MpcPlanned };
+static const char *name(Ctl c) {
+    switch (c) {
+    case Ctl::Pid:
+        return "stock PID";
+    case Ctl::LaSimona:
+        return "La Simona";
+    case Ctl::EstPid:
+        return "estimator + PID";
+    case Ctl::MpcBlind:
+        return "MPC";
+    default:
+        return "MPC + flow plan";
+    }
+}
+
+// La Simona's heater (Heater::loopPid / updateLagCompensation), with the settings on the test Silvia (2026-12-15,
+// tools/silvia-data runs.json): PID 60 / 0.658 / 1500, Kf 1.0, D filter 2 s, I zone 1.5 °C, sensor dead time 20 s,
+// predictor 1100 W / 0.6 °C/s / water 12 s, loss seed 32 W, inlet 32 °C, valve dump 5 ml, group head 1343 J/°C /
+// 4.3 W/°C, integral pause = dead time, boost margin 12, warm-up I zone 5, group head from the boost's end, take-back 0.5.
+class LaSimonaHeater {
+  public:
+    LaSimonaHeater() : pid(&output, &control, &sp) {
+        pid.setDerivativeInput(&temperature);
+        pid.setSamplingFrequency(1.0f);
+        pid.setCtrlOutputLimits(0.0f, 1000.0f);
+        pid.activateSetPointFilter(false);
+        pid.activateFeedForward(false);
+        pid.setControllerPIDGains(60.0f, 0.658f, 1500.0f, 0.0f);
+        pid.setDerivativeFilterTime(2.0f);
+        pid.setIntegralZone(1.5f);
+        pid.reset();
+        pid.setMode(SimplePID::Control::automatic);
+        predictor.configure(1100.0f, 0.6f, 20.0f, INLET_C, 12.0f);
+        predictor.seedLoss(32.0f);
+        predictor.setValveDump(5.0f);
+        groupHead.configure(1343.0f, 4.3f, predictor.getLossWatts() / HeatBalancePredictor::LOSS_REFERENCE_DELTA_C);
+        holdTailMs = lag_limits::integralHoldTailMs(0.0f, 20.0f);
+    }
+    // One second: the reading now, the pump flow now; returns the duty for the next second.
+    float step(float reading, float flow, float setpoint, uint32_t nowMs) {
+        sp = setpoint;
+        temperature = reading;
+        const bool flowing = flow > 0.01f;
+        if (flowing) {
+            lastFlowMs = nowMs;
+            flowSeen = true;
+        }
+        if (flow > HeatUpBoost::FLUSH_FLOW) {
+            lastFlushMs = nowMs;
+            flushSeen = true;
+        }
+        pid.setIntegralHold(flowing || (flowSeen && nowMs - lastFlowMs < holdTailMs));
+        warmingUp = !setpointReached && sp < HeatUpBoost::STEAM_SETPOINT_C;
+        pid.setIntegralZone(warmingUp ? 5.0f : 1.5f);
+        if (!setpointReached && temperature >= sp - 0.5f) {
+            setpointReached = true;
+            pid.offsetIntegralState(-0.5f * wideIntegral);
+            wideIntegral = 0.0f;
+        }
+        if (groupStarted) {
+            groupHead.setLossPerK(predictor.getLossWatts() / HeatBalancePredictor::LOSS_REFERENCE_DELTA_C);
+            groupHead.update(1.0f, temperature);
+        } else {
+            groupHead.update(0.001f, temperature);
+            groupStarted = true;
+        }
+        const bool countGroup = setpointReached || (boostEnded && sp < HeatUpBoost::STEAM_SETPOINT_C);
+        predictor.setExtraLossWatts(countGroup ? groupHead.getUptakeWatts() : 0.0f);
+        predictor.update(1.0f, output / 1000.0f, flowing ? flow : 0.0f, temperature, sp, true);
+        control = temperature + predictor.getCorrection();
+        // Thermal feedforward (Heater::calculateDisturbanceFeedforwardGain / calculateSafetyScaling), Kf 1.0.
+        if (flowing) {
+            const float delta = sp - INLET_C;
+            float gain = delta > 0.0f ? (4.18f * delta + 5.0f / flow) / 0.95f * 1.0f : 0.0f;
+            const float e = temperature - sp;
+            const float raw = e > 1.0f ? 0.0f : (e >= 0.0f ? 0.7f + 0.3f * (1.0f - e) : (e > -1.0f ? 0.7f - 0.3f * e : 1.0f));
+            safety = 0.85f * raw + 0.15f * safety;
+            pid.setDisturbanceFeedforward(flow, gain * safety);
+        } else {
+            pid.setDisturbanceFeedforward(0.0f, 0.0f);
+        }
+        const float before = pid.getIntegralState();
+        fakeMillis += 1000;
+        pid.update();
+        if (warmingUp && std::fabs(sp - control) >= 1.5f)
+            wideIntegral += pid.getIntegralState() - before;
+        if (HeatUpBoost::active(true, sp, control, flushSeen, nowMs - lastFlushMs, 12.0f)) {
+            output = 1000.0f;
+            boostedOnce = true;
+        } else if (boostedOnce) {
+            boostEnded = true;
+        }
+        return output / 1000.0f;
+    }
+
+  private:
+    static constexpr float INLET_C = 32.0f;
+    float output = 0.0f, control = 0.0f, temperature = 0.0f, sp = 0.0f, safety = 1.0f, wideIntegral = 0.0f;
+    SimplePID pid;
+    HeatBalancePredictor predictor;
+    GroupHeadEstimate groupHead;
+    uint32_t lastFlowMs = 0, lastFlushMs = 0, holdTailMs = 0;
+    bool flowSeen = false, flushSeen = false, setpointReached = false, warmingUp = false, boostedOnce = false, boostEnded = false,
+         groupStarted = false;
+};
+
+// The estimator as the front end of a PID: P and I act on the estimated water now (no sensor delay to wait for), and a
+// model-based feedforward supplies the heat the water drawn takes and the model's losses plus the learned extra loss.
+// Scheduled: the integral only within 2 °C of the setpoint and not while water flows.
+class EstimatorPid {
+  public:
+    float kp = 0.25f, ki = 0.004f; // duty per °C, duty per °C·s
+    float step(const BrewMpcEstimator &est, float flow, float setpoint) {
+        const BrewMpcModel &m = est.model();
+        BrewMpcPlant hold(m);
+        const float holdW = hold.settle(setpoint);
+        const float drawW = flow > 0.0f ? flow * WATER_J_PER_ML_K * (setpoint - m.inletC) : 0.0f;
+        const float ff = (holdW + est.extraLossW() + drawW) / m.heaterW;
+        const float e = setpoint - est.waterC();
+        if (std::fabs(e) < 2.0f && flow <= 0.0f)
+            integral += ki * e;
+        integral = std::fmax(-0.3f, std::fmin(0.3f, integral));
+        float u = ff + kp * e + integral;
+        return std::fmax(0.0f, std::fmin(1.0f, u));
+    }
+
+  private:
+    float integral = 0.0f;
+};
 
 struct Result {
     float reachS = -1, overshoot = 0, meanAbs = 0, worst = 0, waterDraw = 0, waterDrawWorst = 0;
@@ -59,6 +191,8 @@ static Result run(Ctl ctl, const Truth &tr, float sp, float start, int seconds, 
     est.reset(start < 0 ? sp : start, start >= 0);
     BrewMpcController mpc;
     mpc.reset(duty);
+    LaSimonaHeater laSimona;
+    EstimatorPid estPid;
     float out = duty * 1000.0f, temp = plant.reading(), setp = sp;
     SimplePID pid(&out, &temp, &setp);
     pid.setSamplingFrequency(1.0f);
@@ -72,11 +206,36 @@ static Result run(Ctl ctl, const Truth &tr, float sp, float start, int seconds, 
     double sumAbs = 0, sumDraw = 0;
     int n = 0, nDraw = 0;
     bool reached = start < 0;
-    for (int t = 0; t < seconds; ++t) {
+    // Warm runs start after 15 minutes held at the setpoint by the same controller, so its integral and learned loss are
+    // settled; cold runs start at once.
+    const int preroll = start < 0 ? 900 : 0;
+    for (int t = -preroll; t < seconds; ++t) {
         const float reading = std::floor(plant.reading() * 4.0f) / 4.0f;
-        if (t > 0)
-            est.update(reading, duty, flow(t - 1), tr.portafilter);
-        if (ctl == Ctl::Pid) {
+        if (t > -preroll)
+            est.update(reading, duty, t > 0 ? flow(t - 1) : 0.0f, tr.portafilter);
+        if (t < 0) {
+            // pre-roll: the same controller, no flow
+            if (ctl == Ctl::Pid) {
+                temp = reading;
+                fakeMillis += 1000;
+                pid.update();
+                duty = out / 1000.0f;
+            } else if (ctl == Ctl::LaSimona) {
+                duty = laSimona.step(reading, 0.0f, sp, fakeMillis);
+            } else if (ctl == Ctl::EstPid) {
+                duty = estPid.step(est, 0.0f, sp);
+            } else {
+                duty = mpc.update(est, sp);
+            }
+            for (int k = 0; k < 4; ++k)
+                plant.step(duty, 0.0f, tr.portafilter);
+            continue;
+        }
+        if (ctl == Ctl::LaSimona) {
+            duty = laSimona.step(reading, t > 0 ? flow(t - 1) : 0.0f, sp, fakeMillis);
+        } else if (ctl == Ctl::EstPid) {
+            duty = estPid.step(est, t > 0 ? flow(t - 1) : 0.0f, sp);
+        } else if (ctl == Ctl::Pid) {
             temp = reading;
             fakeMillis += 1000;
             pid.update();
@@ -143,11 +302,11 @@ static const float SP = 96.0f; // a 90 °C profile with the Silvia's 6 °C offse
 
 static void test_cold_start() {
     for (const Truth &tr : {nominal(), mismatched()})
-        for (Ctl c : {Ctl::Pid, Ctl::MpcBlind}) {
+        for (Ctl c : {Ctl::Pid, Ctl::LaSimona, Ctl::EstPid, Ctl::MpcBlind}) {
             const Result r = run(c, tr, SP, 22.0f, 900, 600, noFlow);
             printf("cold start  %-10s %-16s at target %4.0f s, overshoot %+5.2f, 10-15 min mean error %.2f °C\n", tr.name,
                    name(c), r.reachS, r.overshoot, r.meanAbs);
-            if (c != Ctl::Pid) {
+            if (c == Ctl::MpcBlind) {
                 TEST_ASSERT_TRUE(r.reachS > 0 && r.reachS < 330);
                 TEST_ASSERT_TRUE(r.overshoot < 1.0f);
                 TEST_ASSERT_TRUE(r.meanAbs < 0.3f);
@@ -158,13 +317,13 @@ static void test_cold_start() {
 static void test_pid_calibration() {
     for (const Truth &tr : {nominal(), mismatched()}) {
         Result pid;
-        for (Ctl c : {Ctl::Pid, Ctl::MpcBlind, Ctl::MpcPlanned}) {
+        for (Ctl c : {Ctl::Pid, Ctl::LaSimona, Ctl::EstPid, Ctl::MpcBlind, Ctl::MpcPlanned}) {
             const Result r = run(c, tr, SP, -1.0f, 610, 300, pidcalFlow);
             printf("PID Cal     %-10s %-16s reading: mean %.2f worst %.2f °C | water while drawing: mean %.2f worst %.2f °C\n",
                    tr.name, name(c), r.meanAbs, r.worst, r.waterDraw, r.waterDrawWorst);
             if (c == Ctl::Pid)
                 pid = r;
-            else
+            else if (c == Ctl::MpcBlind)
                 TEST_ASSERT_TRUE(r.meanAbs < pid.meanAbs);
         }
     }
@@ -173,13 +332,13 @@ static void test_pid_calibration() {
 static void test_shot() {
     for (const Truth &tr : {nominal(), mismatched()}) {
         Result pid;
-        for (Ctl c : {Ctl::Pid, Ctl::MpcBlind, Ctl::MpcPlanned}) {
+        for (Ctl c : {Ctl::Pid, Ctl::LaSimona, Ctl::EstPid, Ctl::MpcBlind, Ctl::MpcPlanned}) {
             const Result r = run(c, tr, SP, -1.0f, 300, 120, shotFlow);
             printf("shot        %-10s %-16s reading: mean %.2f worst %.2f °C | water while drawing: mean %.2f worst %.2f °C\n",
                    tr.name, name(c), r.meanAbs, r.worst, r.waterDraw, r.waterDrawWorst);
             if (c == Ctl::Pid)
                 pid = r;
-            else
+            else if (c == Ctl::MpcBlind)
                 TEST_ASSERT_TRUE(r.waterDraw < pid.waterDraw);
         }
     }

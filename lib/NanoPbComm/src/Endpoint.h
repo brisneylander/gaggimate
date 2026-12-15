@@ -156,8 +156,9 @@ class Endpoint {
     TaskHandle_t _dispatchTask = nullptr;
     TaskHandle_t _pumpTask = nullptr; // when set, the only thread that runs pump()
 
-    gm::Frame _rxFrame{}; // decode scratch (onData is single-threaded per link)
-    gm::Frame _txFrame{}; // encode scratch (guarded by _mutex in pump())
+    gm::Frame _rxFrame{};  // decode scratch (onData is single-threaded per link)
+    gm::Frame _txFrame{};  // encode scratch (guarded by _mutex in pump())
+    gm::Frame _ackFrame{}; // ACK scratch (guarded by _mutex): kept off the BLE thread's stack, a Frame is ~0.7-1 KB
 
     void handleData(const uint8_t *data, size_t length);
     void handleConnection(bool connected);

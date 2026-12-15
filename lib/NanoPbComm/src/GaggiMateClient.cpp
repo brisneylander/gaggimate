@@ -181,6 +181,8 @@ gm::Payload GaggiMateClient::buildHeaterSettings(float kp, float ki, float kd, f
     p.content.heater.boost_margin_c = lag.boostMarginC;
     p.content.heater.warmup_integral_zone_c = lag.warmupIntegralZoneC;
     p.content.heater.group_after_boost = lag.groupAfterBoost;
+    p.content.heater.brew_control = lag.brewControl;
+    p.content.heater.mpc_smoothing = lag.mpcSmoothing;
     return p;
 }
 
@@ -337,6 +339,10 @@ void GaggiMateClient::registerHandlers() {
         _sensorCb(temperature, temp2, pressure, p.content.sensor.puck_flow, p.content.sensor.pump_flow,
                   p.content.sensor.puck_resistance, p.content.sensor.pump_power, heater_power, p.content.sensor.water_pumped,
                   p.content.sensor.valve_open);
+        if (p.content.sensor.boilers_count > 0) {
+            const auto &b = p.content.sensor.boilers[0];
+            _mpcReport = {b.model_temperature, b.model_power, b.model_extra_loss, b.control_mode};
+        }
         if (_heaterLossCb && p.content.sensor.boilers_count > 0 && p.content.sensor.boilers[0].standing_loss_w > 0.0f)
             _heaterLossCb(p.content.sensor.boilers[0].standing_loss_w);
     });

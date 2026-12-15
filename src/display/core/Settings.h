@@ -244,6 +244,9 @@ class Settings {
     float getBoostMarginC() const { return boostMarginC.get(); }
     float getWarmupIntegralZoneC() const { return warmupIntegralZoneC.get(); }
     bool isGroupAfterBoost() const { return groupAfterBoost.get(); }
+    // MPC shadow (HeaterSettings.brew_control): 0 off, 1 on; and its smoothing (0 = default).
+    int getBrewControl() const { return brewControl.get(); }
+    float getMpcSmoothing() const { return mpcSmoothing.get(); }
     float getFlushTargetFactor() const { return flushTargetFactor.get(); }
     float getFlushTargetHoldS() const { return flushTargetHoldS.get(); }
     float getTankRiseC() const { return tankRiseC.get(); }
@@ -439,6 +442,8 @@ class Settings {
     void setBoostMarginC(float value);
     void setWarmupIntegralZoneC(float value);
     void setGroupAfterBoost(bool value);
+    void setBrewControl(int mode);
+    void setMpcSmoothing(float smoothing);
     void setFlushTargetFactor(float value);
     void setFlushTargetHoldS(float value);
     void setTankRiseC(float value);
@@ -650,6 +655,8 @@ class Settings {
     Property<float> boostMarginC{registry, "lc_bm", 0.0f};        // heat-up boost stop margin (°C), 0 = 5
     Property<float> warmupIntegralZoneC{registry, "lc_wz", 0.0f}; // integral zone until the setpoint is reached (°C)
     Property<bool> groupAfterBoost{registry, "lc_gb", false};     // count the group head from the boost's end
+    Property<int> brewControl{registry, "bctl", 0};               // MPC shadow: 0 off, 1 on
+    Property<float> mpcSmoothing{registry, "mpsm", 0.0f};         // MPC smoothing, 0 = default
     Property<float> integralHoldS{registry, "lc_ih", 0.0f};       // integral pause after water stops (s), 0 = dead time
     Property<float> groupCoupling{registry, "lc_gk", 0.0f};       // group head estimate: water to group coupling (W/°C)
     Property<float> flushTargetFactor{registry, "ft_fac", 0.0f};  // flush to target's share of the surplus, 0 = 1.0

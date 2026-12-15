@@ -136,6 +136,12 @@ class GaggiMateClient {
     void onSensorData(SensorCallback cb) { _sensorCb = std::move(cb); }
     // Brew boiler's learned standing heat loss (W), reported while the heat-balance predictor runs.
     void onHeaterLoss(std::function<void(float)> cb) { _heaterLossCb = std::move(cb); }
+    // The MPC shadow's last report for the brew boiler (BoilerReading fields 6-9; all 0 while it's off).
+    struct MpcReport {
+        float waterC = 0.0f, dutyPct = 0.0f, extraLossW = 0.0f;
+        uint32_t mode = 0;
+    };
+    MpcReport getMpcReport() const { return _mpcReport; }
     void onButtonState(ButtonCallback cb) { _buttonCb = std::move(cb); }
     void onAutotuneResult(AutotuneResultCallback cb) { _autotuneResultCb = std::move(cb); }
     void onVolumetricMeasurement(VolumetricCallback cb) { _volumetricCb = std::move(cb); }
@@ -176,6 +182,7 @@ class GaggiMateClient {
     SystemInfoCallback _systemInfoCb;
     SensorCallback _sensorCb;
     std::function<void(float)> _heaterLossCb;
+    MpcReport _mpcReport;
     TankLevelCallback _tankLevelCb;
     SteamLevelCallback _steamLevelCb;
     ButtonCallback _buttonCb;

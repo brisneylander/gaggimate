@@ -136,6 +136,10 @@ message HeaterSettings {
     float boost_margin_c = 44;         // heat-up boost stops this far below the setpoint (degC), 0 = 5
     float warmup_integral_zone_c = 45; // integral zone until the setpoint is first reached (degC), 0 = integral_zone
     bool group_after_boost = 46;       // count the group head's uptake from the end of the boost, not only at the setpoint
+    // Model-predictive control in shadow (mpc/, from feat/mpc): 0 = off, 1 = the MPC computes alongside La Simona's
+    // heater and reports in BoilerReading, without control.
+    uint32 brew_control = 47;
+    float mpc_smoothing = 48; // MPC penalty on duty changes (0 = default)
 }
 
 message MachineHardwareSettings {
@@ -261,6 +265,12 @@ message BoilerReading {
     float pressure = 3;
     float power = 4; // heater power 0..100 %
     float standing_loss_w = 5; // learned standing loss (W) at 93 °C in a 23 °C room (learned per °C), 0 = predictor off
+    // MPC shadow (HeaterSettings.brew_control = 1): the model's water now, the duty the MPC would apply (%), its learned
+    // extra loss (W), and control_mode 1 (shadow); all 0 while it's off.
+    float model_temperature = 6;
+    float model_power = 7;
+    float model_extra_loss = 8;
+    uint32 control_mode = 9;
 }
 
 message SensorData {

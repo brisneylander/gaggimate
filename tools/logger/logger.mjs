@@ -61,6 +61,11 @@ const COLUMNS = [
   "vo",
   "rtx",
   "lat",
+  // MPC shadow (when on): the model's water, the heater power the MPC would apply (%), its learned extra loss (W), mode.
+  "mw",
+  "mp",
+  "ml",
+  "mc",
 ];
 const VALVE_FILE = "valve-timing.csv";
 const VALVE_COLUMNS = [
@@ -96,11 +101,26 @@ const localTime = (d) =>
   `${localDate(d)}T${timeFmt.format(d)}.${String(d.getMilliseconds()).padStart(3, "0")}`;
 const log = (msg) => console.log(`${localTime(new Date())} ${msg}`);
 
+// A day file keeps the columns it was started with: a logger update mid-day adds its new columns from the next day's file.
+let fileColumns = { file: "", columns: COLUMNS };
+function columnsFor(file) {
+  if (fileColumns.file !== file) {
+    let columns = COLUMNS;
+    if (existsSync(file)) {
+      const header = readFileSync(file, "utf8").split("\n", 1)[0];
+      if (header) columns = header.split(",");
+    } else {
+      writeFileSync(file, COLUMNS.join(",") + "\n");
+    }
+    fileColumns = { file, columns };
+  }
+  return fileColumns.columns;
+}
+
 function write(fields) {
   const now = new Date();
   const file = join(DIR, `${localDate(now)}.csv`);
-  if (!existsSync(file)) writeFileSync(file, COLUMNS.join(",") + "\n");
-  const row = COLUMNS.map((c) => {
+  const row = columnsFor(file).map((c) => {
     if (c === "time") return localTime(now);
     if (c === "unix_ms") return now.getTime();
     const v = fields[c];
@@ -202,6 +222,10 @@ function onStatus(m) {
     vo: m.vo,
     rtx: m.rtx,
     lat: m.lat,
+    mw: m.mw,
+    mp: m.mp,
+    ml: m.ml,
+    mc: m.mc,
     ...state,
   });
 }

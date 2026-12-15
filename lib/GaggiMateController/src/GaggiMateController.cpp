@@ -361,6 +361,7 @@ void GaggiMateController::setup() {
             clampOrOff(settings.group_heat_capacity, GROUP_HEAT_CAPACITY), clampOrOff(settings.group_coupling, GROUP_COUPLING),
             clampOrOff(settings.integral_hold_s, INTEGRAL_HOLD_S), clampOrOff(settings.boost_margin_c, BOOST_MARGIN_C),
             clampOrOff(settings.warmup_integral_zone_c, WARMUP_INTEGRAL_ZONE_C), settings.group_after_boost);
+        heater->setBrewControl(settings.brew_control, settings.mpc_smoothing);
         if (heater2 != nullptr) {
             heater2->setTunings(settings.steam_kp, settings.steam_ki, settings.steam_kd);
             // The heat-balance model describes the brew boiler only; the steam boiler keeps the plain loop.
@@ -694,6 +695,11 @@ void GaggiMateController::sendSensorData() {
     p.content.sensor.boilers[0].pressure = pressure;
     p.content.sensor.boilers[0].power = heaterPower;
     p.content.sensor.boilers[0].standing_loss_w = heater ? heater->getLearnedLossWatts() : 0.0f;
+    const Heater::MpcReport mpcReport = heater ? heater->getMpcReport() : Heater::MpcReport{0.0f, 0.0f, 0.0f, 0};
+    p.content.sensor.boilers[0].model_temperature = mpcReport.waterC;
+    p.content.sensor.boilers[0].model_power = mpcReport.dutyPct;
+    p.content.sensor.boilers[0].model_extra_loss = mpcReport.extraLossW;
+    p.content.sensor.boilers[0].control_mode = mpcReport.mode;
     if (_config.capabilites.dualBoiler) {
         p.content.sensor.boilers[1].index = 1;
         p.content.sensor.boilers[1].temperature = this->steamTemperature->read();

@@ -38,6 +38,8 @@ struct HeaterLagCompensation {
     float boostMarginC = 0.0f;        // heat-up boost stops this far below the setpoint (°C), 0 = 5
     float warmupIntegralZoneC = 0.0f; // integral zone until the setpoint is first reached (°C), 0 = integralZone
     bool groupAfterBoost = false;     // count the group head's uptake from the end of the boost
+    uint32_t brewControl = 0;         // MPC shadow: 0 off, 1 on
+    float mpcSmoothing = 0.0f;        // MPC penalty on duty changes, 0 = default
 };
 
 // Physical link carrying the controller session.

@@ -415,6 +415,10 @@ msgstr ""
 msgid "Alt Relay / SSR2 Function"
 msgstr "Fonction relais auxiliaire / SSR2"
 
+#: src/pages/Settings/tabs/BrewControlSection.jsx
+msgid "An experimental model-predictive controller with a model of the Rancilio Silvia runs next to this heater and reports what it would do (shown to the logger as mw, mp, ml). The heater itself is unchanged."
+msgstr ""
+
 #: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
 msgid "Analysis complete."
 msgstr "Analyse terminée."
@@ -2669,6 +2673,10 @@ msgstr "Nombre de ml/s à pomper dans la chaudière pendant la vapeur"
 msgid "How much heat the group head holds. With the coupling it tracks how cold the group head is, so a warm-up keeps heating it instead of sagging below the target. 0 turns it off (1343 J/°C on a Silvia)."
 msgstr ""
 
+#: src/pages/Settings/tabs/BrewControlSection.jsx
+msgid "How much it avoids changing the heater power: higher is smoother and slower. 0 uses the default (20)."
+msgstr ""
+
 #: src/pages/Settings/tabs/LagCompensationSection.jsx
 msgid "How quickly the group head takes heat from the boiler water. Together with the heat capacity: a big, slowly coupled group head soaks up heat for longer."
 msgstr ""
@@ -3319,6 +3327,10 @@ msgstr "Mode"
 msgid "Mode Selector"
 msgstr "Sélecteur de mode"
 
+#: src/pages/Settings/tabs/BrewControlSection.jsx
+msgid "Model-Predictive Control (shadow)"
+msgstr ""
+
 #: src/pages/Settings/tabs/PhysicalButtonsSection.jsx
 msgid "Momentary Buttons"
 msgstr "Boutons poussoirs"
@@ -3361,6 +3373,14 @@ msgstr "Déplacer en haut"
 #: src/pages/Settings/tabs/CalibrationTab.jsx
 msgid "Moving-window length (samples) used for slope estimation. Larger values smooth MAX31855 quantisation but lag the inflection. 6 is the sweet spot."
 msgstr "Longueur de la fenêtre glissante (échantillons) utilisée pour estimer la pente. Des valeurs plus grandes lissent la quantification du MAX31855 mais retardent le point d'inflexion. 6 est le bon compromis."
+
+#: src/pages/Settings/tabs/BrewControlSection.jsx
+msgid "MPC shadow"
+msgstr ""
+
+#: src/pages/Settings/tabs/BrewControlSection.jsx
+msgid "MPC smoothing"
+msgstr ""
 
 #: src/pages/Settings/PluginCard.jsx
 msgid "MQTT IP"
@@ -3699,6 +3719,10 @@ msgstr "Extraction en cours"
 msgid "Now: <0>{0}</0>, {1} °C."
 msgstr ""
 
+#: src/pages/Settings/tabs/BrewControlSection.jsx
+msgid "Off"
+msgstr ""
+
 #: src/pages/ProfileEdit/ExtendedPhase.jsx
 #: src/pages/ProfileEdit/StandardProfileForm.jsx
 msgctxt "pump mode"
@@ -3729,6 +3753,10 @@ msgstr "À la désactivation de la vapeur (s)"
 #: src/app/MachineSetup.jsx
 msgid "On this network"
 msgstr "Sur ce réseau"
+
+#: src/pages/Settings/tabs/BrewControlSection.jsx
+msgid "On: compute and log alongside, no control"
+msgstr ""
 
 #: src/pages/ShotAnalyzer/components/library/libraryImport.js
 msgid "Only profile files can be imported in the profile field."

@@ -563,6 +563,10 @@ void WebUIPlugin::handleSettings(AsyncWebServerRequest *request) const {
                 settings->setWarmupIntegralZoneC(request->arg("warmupIntegralZoneC").toFloat());
             if (request->hasArg("groupAfterBoost"))
                 settings->setGroupAfterBoost(parseBoolArg(request->arg("groupAfterBoost")));
+            if (request->hasArg("brewControl"))
+                settings->setBrewControl(request->arg("brewControl").toInt());
+            if (request->hasArg("mpcSmoothing"))
+                settings->setMpcSmoothing(request->arg("mpcSmoothing").toFloat());
             if (request->hasArg("flushTargetFactor"))
                 settings->setFlushTargetFactor(request->arg("flushTargetFactor").toFloat());
             if (request->hasArg("flushTargetHoldS"))
@@ -859,6 +863,8 @@ void WebUIPlugin::handleSettings(AsyncWebServerRequest *request) const {
     doc["boostMarginC"] = settings.getBoostMarginC();
     doc["warmupIntegralZoneC"] = settings.getWarmupIntegralZoneC();
     doc["groupAfterBoost"] = settings.isGroupAfterBoost();
+    doc["brewControl"] = settings.getBrewControl();
+    doc["mpcSmoothing"] = settings.getMpcSmoothing();
     doc["flushTargetFactor"] = settings.getFlushTargetFactor();
     doc["flushTargetHoldS"] = settings.getFlushTargetHoldS();
     doc["tankRiseC"] = settings.getTankRiseC();

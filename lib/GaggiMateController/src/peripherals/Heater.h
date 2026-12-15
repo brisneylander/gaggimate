@@ -6,6 +6,7 @@
 #include "HeaterSafety.h"
 #include "Max31855Thermocouple.h"
 #include "TemperatureSensor.h"
+#include "mpc/BrewMpcController.h"
 #include <SimplePID/SimplePID.h>
 #include <atomic>
 #include <freertos/FreeRTOS.h>
@@ -72,6 +73,15 @@ class Heater {
     float getControlTemperature() const { return controlTemperature; }
     // Predictor's learned standing loss (W), 0 while the predictor is off.
     float getLearnedLossWatts();
+
+    // Model-predictive control in shadow (feat/mpc's mpc/, built-in Silvia model): it computes alongside this heater and
+    // reports, never controls. mode 0 off, anything else on.
+    void setBrewControl(uint32_t mode, float smoothing);
+    struct MpcReport {
+        float waterC, dutyPct, extraLossW;
+        uint8_t mode; // 0 off, 1 shadow
+    };
+    MpcReport getMpcReport() const { return {reportWater, reportDuty, reportLoss, reportMode}; }
     // Why the safety layer stopped the heater (HeaterSafety.h), None while it hasn't.
     HeaterSafety::Reason getSafetyReason() const { return safety.reason(); }
 
@@ -159,6 +169,17 @@ class Heater {
     // Thermal model constants
     static constexpr float WATER_DENSITY = 1.0f;        // g/ml
     static constexpr float WATER_SPECIFIC_HEAT = 4.18f; // J/(g·°C)
+
+    bool tickMpc(bool heaterOn); // once a second; true when it ran
+    // The estimator runs in Standby too, so a warm-up starts knowing how far the group head has cooled.
+    static constexpr float MPC_MAX_SETPOINT_C = 110.0f; // above: steam, the MPC plans nothing
+    std::atomic<uint8_t> brewControl{0};
+    float mpcSmoothing = 0.0f;
+    std::unique_ptr<mpc::BrewMpcEstimator> mpcEstimator;
+    std::unique_ptr<mpc::BrewMpcController> mpcController;
+    unsigned long lastMpcMs = 0;
+    volatile float reportWater = 0.0f, reportDuty = 0.0f, reportLoss = 0.0f;
+    volatile uint8_t reportMode = 0;
 
     const char *LOG_TAG = "Heater";
     static void loopTask(void *arg);

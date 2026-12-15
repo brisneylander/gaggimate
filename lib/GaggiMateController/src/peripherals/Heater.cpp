@@ -19,7 +19,8 @@ Heater::Heater(TemperatureSensor *sensor, uint8_t heaterPin, const heater_error_
 void Heater::setup() {
     pinMode(heaterPin, OUTPUT);
     setupPid();
-    xTaskCreate(loopTask, "Heater::loop", configMINIMAL_STACK_SIZE * 4, this, 1, &taskHandle);
+    // * 8 (was * 4): headroom for the MPC shadow's rollouts.
+    xTaskCreate(loopTask, "Heater::loop", configMINIMAL_STACK_SIZE * 8, this, 1, &taskHandle);
 }
 
 void Heater::setupPid() {
@@ -59,8 +60,10 @@ void Heater::loop() {
         setpointReached = false; // the next warm-up starts afresh
         boostedOnce = boostEnded = false;
         warmupWideIntegral = 0.0f;
-        if (!sensor->isErrorState())
+        if (!sensor->isErrorState()) {
             updateGroupHead(millis()); // keeps cooling with the boiler, so a warm-up knows how cold the brass is
+            tickMpc(false);
+        }
         return;
     }
     simplePid->setMode(SimplePID::Control::automatic);
@@ -99,6 +102,7 @@ void Heater::loopHold() {
     predictor.reset();
     predictorPrimed = false;
     updateGroupHead(now);
+    tickMpc(true); // heater held off: the shadow sees duty 0 and keeps planning
 }
 
 void Heater::setSetpoint(float setpoint) {
@@ -314,6 +318,7 @@ void Heater::loopPid() {
         checkSafety(pumpFlowRate != nullptr && *pumpFlowRate > 0.01f);
         plot(output, 1.0f, 1);
     }
+    tickMpc(true);
 }
 
 void Heater::loopAutotune() {
@@ -506,4 +511,45 @@ void Heater::loopTask(void *arg) {
         heater->loop();
         xTaskDelayUntil(&lastWake, pdMS_TO_TICKS(10));
     }
+}
+
+void Heater::setBrewControl(uint32_t mode, float smoothing) {
+    brewControl = mode > 0 ? 1 : 0;
+    mpcSmoothing = smoothing;
+}
+
+// MPC shadow: once a second, the estimator takes the reading and the duty this heater applied over the second just
+// ended, and the controller plans what it would do. Reported only; `output` is never touched.
+bool Heater::tickMpc(bool heaterOn) {
+    if (brewControl.load() == 0) {
+        reportMode = 0;
+        return false;
+    }
+    const unsigned long now = millis();
+    if (mpcEstimator && now - lastMpcMs < 1000UL)
+        return false;
+    if (!mpcEstimator) {
+        mpcEstimator = std::make_unique<mpc::BrewMpcEstimator>(mpc::BREW_MODEL_SILVIA);
+        mpcController = std::make_unique<mpc::BrewMpcController>();
+        mpcEstimator->reset(temperature, temperature < 60.0f);
+        lastMpcMs = now;
+        return false;
+    }
+    lastMpcMs = now;
+    if (mpcSmoothing > 0.0f)
+        mpcController->smoothing = mpcSmoothing;
+    const float applied = heaterOn ? output / TUNER_OUTPUT_SPAN : 0.0f;
+    const float flow = pumpFlowRate != nullptr && *pumpFlowRate > 0.0f ? *pumpFlowRate : 0.0f;
+    mpcEstimator->update(temperature, applied, flow);
+    float duty = 0.0f;
+    if (heaterOn && setpoint < MPC_MAX_SETPOINT_C) {
+        duty = mpcController->update(*mpcEstimator, setpoint, &flow, 1);
+    } else {
+        mpcController->reset(applied);
+    }
+    reportWater = mpcEstimator->controlledC();
+    reportDuty = duty * 100.0f;
+    reportLoss = mpcEstimator->extraLossW();
+    reportMode = 1;
+    return true;
 }

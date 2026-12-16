@@ -44,6 +44,25 @@ static void test_learns_an_unmodelled_loss() {
     TEST_ASSERT_TRUE(worstLate < 0.5f);
 }
 
+// The controller's pump flow idles at a tiny positive value: that's no flow, and mustn't hold the learning off.
+static void test_idle_flow_noise_does_not_stop_learning() {
+    BrewMpcModel truth = BREW_MODEL_SILVIA;
+    truth.lossWPerK = 0.3f;
+    BrewMpcPlant plant(truth);
+    plant.settle(96.0f);
+    BrewMpcEstimator est(BREW_MODEL_SILVIA);
+    est.reset(96.0f, false);
+    for (int t = 0; t < 1800; ++t) {
+        const float duty = std::fmin(1.0f, std::fmax(0.0f, 0.05f + 0.15f * (96.0f - plant.waterC())));
+        for (int k = 0; k < 4; ++k)
+            plant.step(duty, 0.0f);
+        est.update(quantise(plant.reading()), duty, 0.0001f);
+    }
+    const float trueExtra = 0.3f * (plant.bodyC() - truth.ambientC);
+    printf("with 0.0001 ml/s idle flow: extra loss learned %.1f W (true %.1f W)\n", est.extraLossW(), trueExtra);
+    TEST_ASSERT_FLOAT_WITHIN(0.3f * trueExtra, trueExtra, est.extraLossW());
+}
+
 // Started 8 °C wrong on a warm boiler, the estimate converges within a few minutes.
 static void test_recovers_from_a_wrong_start() {
     BrewMpcPlant plant(BREW_MODEL_SILVIA);
@@ -126,6 +145,7 @@ static void test_replay_logged_runs() {
 int main(int, char **) {
     UNITY_BEGIN();
     RUN_TEST(test_learns_an_unmodelled_loss);
+    RUN_TEST(test_idle_flow_noise_does_not_stop_learning);
     RUN_TEST(test_recovers_from_a_wrong_start);
     RUN_TEST(test_replay_logged_runs);
     return UNITY_END();

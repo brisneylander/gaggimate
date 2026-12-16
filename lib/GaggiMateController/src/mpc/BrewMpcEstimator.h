@@ -20,6 +20,9 @@ class BrewMpcEstimator {
     static constexpr int N = 5;            // body, water, head, lagged reading, extra loss
     static constexpr int MAX_HISTORY = 64; // seconds of input history (probeDeadS + heater dead time)
     static constexpr float TICK_S = 1.0f;  // one update per second
+    // Below this the pump isn't running: the controller's flow estimate idles at a tiny positive value, which counted as
+    // flow held the extra-loss learning off for good (La Simona 19, 2026-12-16; La Simona's heater uses the same 0.01).
+    static constexpr float MIN_FLOW_ML_S = 0.01f;
     static constexpr int SUBSTEPS = static_cast<int>(TICK_S / STEP_S);
 
     // Noise (per tick). Reading: the thermocouple's 0.25 °C steps plus noise. Stores: small model error. Extra loss:
@@ -67,7 +70,7 @@ class BrewMpcEstimator {
     // Once per second: the newest reading, and the heater duty (0..1), pump flow (ml/s) and portafilter state applied
     // over the second just ended.
     void update(float reading, float duty, float flowMlS, bool portafilter = false) {
-        hist[tick % MAX_HISTORY] = {duty, flowMlS > 0.0f ? flowMlS : 0.0f, portafilter};
+        hist[tick % MAX_HISTORY] = {duty, flowMlS > MIN_FLOW_ML_S ? flowMlS : 0.0f, portafilter};
         ++tick;
         // The past timeline advances by the second that ended delayS ago.
         const Input u = inputAt(delayS + 1);

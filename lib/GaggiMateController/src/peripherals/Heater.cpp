@@ -539,7 +539,7 @@ bool Heater::tickMpc(bool heaterOn) {
     if (mpcSmoothing > 0.0f)
         mpcController->smoothing = mpcSmoothing;
     const float applied = heaterOn ? output / TUNER_OUTPUT_SPAN : 0.0f;
-    const float flow = pumpFlowRate != nullptr && *pumpFlowRate > 0.0f ? *pumpFlowRate : 0.0f;
+    const float flow = pumpFlowRate != nullptr && *pumpFlowRate > mpc::BrewMpcEstimator::MIN_FLOW_ML_S ? *pumpFlowRate : 0.0f;
     mpcEstimator->update(temperature, applied, flow);
     float duty = 0.0f;
     if (heaterOn && setpoint < MPC_MAX_SETPOINT_C) {

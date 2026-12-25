@@ -173,6 +173,10 @@ bool Heater::tickMpc(bool heaterOn) {
         mpcController->smoothing = mpcSmoothing;
     const float applied = heaterOn ? output / TUNER_OUTPUT_SPAN : 0.0f; // over the second just ended
     const float flow = pumpFlowRate != nullptr && *pumpFlowRate > mpc::BrewMpcEstimator::MIN_FLOW_ML_S ? *pumpFlowRate : 0.0f;
+    // Steaming draws heat the model doesn't have (the steam itself): keep it out of the learned loss, and for
+    // MPC_STEAM_LEARN_HOLD_S after, while the boiler comes back down to brew temperature.
+    if (setpoint >= MPC_MAX_SETPOINT_C)
+        mpcEstimator->pauseLearning(MPC_STEAM_LEARN_HOLD_S);
     mpcEstimator->update(temperature, applied, flow);
     mpcDisagreeS = std::fabs(mpcEstimator->innovation()) > MPC_DISAGREE_C ? mpcDisagreeS + 1 : 0;
     if (mode == 2 && !mpcFellBack && mpcDisagreeS >= MPC_DISAGREE_S) {

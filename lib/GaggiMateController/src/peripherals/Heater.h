@@ -105,9 +105,10 @@ class Heater {
 
     // Model-predictive control. The estimator runs whenever it's enabled, in Standby too, so a warm-up starts knowing how
     // far the group head has cooled.
-    static constexpr float MPC_MAX_SETPOINT_C = 110.0f; // above: steam, on the PID
-    static constexpr float MPC_DISAGREE_C = 3.0f;       // reading vs the model's expectation...
-    static constexpr int MPC_DISAGREE_S = 30;           // ...for this long: back to the PID until the next Standby
+    static constexpr float MPC_MAX_SETPOINT_C = 110.0f;     // above: steam, on the PID
+    static constexpr float MPC_STEAM_LEARN_HOLD_S = 120.0f; // loss learning held this long after steam
+    static constexpr float MPC_DISAGREE_C = 3.0f;           // reading vs the model's expectation...
+    static constexpr int MPC_DISAGREE_S = 30;               // ...for this long: back to the PID until the next Standby
     std::atomic<uint8_t> brewControl{0};
     float mpcSmoothing = 0.0f;
     std::unique_ptr<mpc::BrewMpcEstimator> mpcEstimator;

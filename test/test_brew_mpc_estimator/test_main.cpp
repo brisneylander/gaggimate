@@ -63,6 +63,59 @@ static void test_idle_flow_noise_does_not_stop_learning() {
     TEST_ASSERT_FLOAT_WITHIN(0.3f * trueExtra, trueExtra, est.extraLossW());
 }
 
+// Fresh water reaches the probe within seconds, long before probeDeadS: a plant whose probe answers a shot after 4 s,
+// watched by a filter that thinks it takes 16. Before the hold ran on the real clock, the shot's first seconds were
+// learned as loss (8.6 W here by 20 s in; +10-20 W a shot on La Simona, Dec 2026); now nothing is learned until the
+// past timeline is clear of the shot. (The recovery afterwards still teaches it some, as the mismatched probe makes
+// the recovery look early; that decays away over minutes.)
+static void test_a_shot_is_not_learned_as_loss() {
+    BrewMpcModel truth = BREW_MODEL_SILVIA;
+    truth.probeDeadS = 4.0f;
+    BrewMpcPlant plant(truth);
+    plant.settle(96.0f);
+    BrewMpcEstimator est(BREW_MODEL_SILVIA);
+    est.reset(96.0f, false);
+    float before = 0.0f, worst = 0.0f;
+    for (int t = 0; t < 1200; ++t) {
+        const float duty = std::fmin(1.0f, std::fmax(0.0f, 0.05f + 0.15f * (96.0f - plant.waterC())));
+        const float flow = t >= 600 && t < 630 ? 2.0f : 0.0f;
+        for (int k = 0; k < 4; ++k)
+            plant.step(duty, flow);
+        est.update(quantise(plant.reading()), duty, flow);
+        if (t == 599)
+            before = est.extraLossW();
+        if (t >= 600 && t < 655)
+            worst = std::fmax(worst, std::fabs(est.extraLossW() - before));
+    }
+    printf("shot with a 4 s probe: extra loss moved at most %.1f W during the shot and its delay\n", worst);
+    TEST_ASSERT_LESS_THAN_FLOAT(0.5f, worst);
+}
+
+// pauseLearning holds the extra loss (steaming), and learning resumes once the hold runs out.
+static void test_pause_learning() {
+    BrewMpcModel truth = BREW_MODEL_SILVIA;
+    truth.lossWPerK = 0.3f;
+    BrewMpcPlant plant(truth);
+    plant.settle(96.0f);
+    BrewMpcEstimator est(BREW_MODEL_SILVIA);
+    est.reset(96.0f, false);
+    float paused = 0.0f;
+    for (int t = 0; t < 2400; ++t) {
+        if (t < 600)
+            est.pauseLearning(120.0f);
+        const float duty = std::fmin(1.0f, std::fmax(0.0f, 0.05f + 0.15f * (96.0f - plant.waterC())));
+        for (int k = 0; k < 4; ++k)
+            plant.step(duty, 0.0f);
+        est.update(quantise(plant.reading()), duty, 0.0f);
+        if (t == 700)
+            paused = est.extraLossW();
+    }
+    const float trueExtra = 0.3f * (plant.bodyC() - truth.ambientC);
+    printf("paused to 720 s: extra loss %.1f W at 700 s, %.1f W at the end (true %.1f W)\n", paused, est.extraLossW(), trueExtra);
+    TEST_ASSERT_FLOAT_WITHIN(0.5f, 0.0f, paused);
+    TEST_ASSERT_FLOAT_WITHIN(0.3f * trueExtra, trueExtra, est.extraLossW());
+}
+
 // Started 8 °C wrong on a warm boiler, the estimate converges within a few minutes.
 static void test_recovers_from_a_wrong_start() {
     BrewMpcPlant plant(BREW_MODEL_SILVIA);
@@ -146,6 +199,8 @@ int main(int, char **) {
     UNITY_BEGIN();
     RUN_TEST(test_learns_an_unmodelled_loss);
     RUN_TEST(test_idle_flow_noise_does_not_stop_learning);
+    RUN_TEST(test_a_shot_is_not_learned_as_loss);
+    RUN_TEST(test_pause_learning);
     RUN_TEST(test_recovers_from_a_wrong_start);
     RUN_TEST(test_replay_logged_runs);
     return UNITY_END();

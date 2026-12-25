@@ -10,7 +10,10 @@
 // The extra loss (W, taken from the water) stands in for the PID's integral: whatever the model gets wrong in steady
 // state (insulation, mains voltage, the room) the filter learns as a loss, so the controller still lands on target.
 // It is held while water flows and for flowPersistS after, when the pump model's flow error would otherwise be learned
-// as a loss.
+// as a loss. That hold runs on the real clock, not the delayed timeline: fresh water reaches the probe within a few
+// seconds, well before the probeDeadS the heater's effect takes, so a hold that started only when the flow reached the
+// past timeline let the first seconds of every shot be learned as loss (+10-20 W a shot on La Simona, 16-26 Dec 2026).
+// The caller can also pause it (pauseLearning), e.g. while steaming, where the steam drawn is a loss the model lacks.
 #include "BrewMpcModel.h"
 
 namespace mpc {
@@ -63,6 +66,7 @@ class BrewMpcEstimator {
             hist[i] = {duty, 0.0f, false};
         tick = 0;
         sinceFlowS = 1e9f;
+        pausedS = 0.0f;
         lastInnovation = 0.0f;
         rollForward();
     }
@@ -75,8 +79,12 @@ class BrewMpcEstimator {
         // The past timeline advances by the second that ended delayS ago.
         const Input u = inputAt(delayS + 1);
         const float heaterDuty = inputAt(delayS + 1 + heaterDelayS).duty;
-        sinceFlowS = u.flow > 0.0f ? 0.0f : sinceFlowS + TICK_S;
-        const bool learn = sinceFlowS >= m.flowPersistS;
+        // Seconds since flow on the real clock: the past timeline is delayS behind, so it is clear of the flow (and of
+        // flowPersistS after it) once this reaches delayS + flowPersistS.
+        sinceFlowS = flowMlS > MIN_FLOW_ML_S ? 0.0f : sinceFlowS + TICK_S;
+        if (pausedS > 0.0f)
+            pausedS -= TICK_S;
+        const bool learn = sinceFlowS >= delayS * TICK_S + m.flowPersistS && pausedS <= 0.0f;
 
         // Predict: z' = f(z, u); F = df/dz (the model is affine in the state for given inputs).
         float base[N], F[N][N];
@@ -121,6 +129,7 @@ class BrewMpcEstimator {
         float K[N];
         for (int i = 0; i < N; ++i)
             K[i] = Pn[i][3] / S;
+        lastLearn = learn;
         if (!learn)
             K[4] = 0.0f;
         for (int i = 0; i < N; ++i)
@@ -149,6 +158,11 @@ class BrewMpcEstimator {
         z[4] = z[4] > maxExtraLossW ? maxExtraLossW : (z[4] < -maxExtraLossW ? -maxExtraLossW : z[4]);
         rollForward();
     }
+
+    // Hold the extra-loss learning for the next `seconds` (the reading still corrects the temperatures). Call it every
+    // tick for as long as the cause lasts; the hold then runs on for `seconds` after the last call.
+    void pauseLearning(float seconds) { pausedS = seconds > pausedS ? seconds : pausedS; }
+    bool learning() const { return lastLearn; }
 
     // The state now (the past state run forward over the inputs since).
     float bodyC() const { return now[0]; }
@@ -286,7 +300,8 @@ class BrewMpcEstimator {
     float z[N] = {}, now[N] = {}, P[N][N] = {};
     Input hist[MAX_HISTORY] = {};
     uint32_t tick = 0;
-    float sinceFlowS = 1e9f, lastInnovation = 0.0f;
+    float sinceFlowS = 1e9f, lastInnovation = 0.0f, pausedS = 0.0f;
+    bool lastLearn = false;
 };
 
 } // namespace mpc

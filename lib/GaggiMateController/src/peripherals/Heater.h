@@ -173,6 +173,7 @@ class Heater {
     bool tickMpc(bool heaterOn); // once a second; true when it ran
     // The estimator runs in Standby too, so a warm-up starts knowing how far the group head has cooled.
     static constexpr float MPC_MAX_SETPOINT_C = 110.0f; // above: steam, the MPC plans nothing
+    static constexpr float MPC_STEAM_LEARN_HOLD_S = 120.0f; // loss learning held this long after steam
     std::atomic<uint8_t> brewControl{0};
     float mpcSmoothing = 0.0f;
     std::unique_ptr<mpc::BrewMpcEstimator> mpcEstimator;

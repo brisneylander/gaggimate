@@ -171,8 +171,16 @@ class Heater {
     static constexpr float WATER_SPECIFIC_HEAT = 4.18f; // J/(g·°C)
 
     bool tickMpc(bool heaterOn); // once a second; true when it ran
+    bool mpcInControl() const;   // brew_control 2, not fallen back, brew setpoint
     // The estimator runs in Standby too, so a warm-up starts knowing how far the group head has cooled.
+    // brew_control: 0 off, 1 shadow (the PID heats, the MPC computes and reports), 2 the MPC heats (through the same
+    // safety layer), with the PID taking over for steam and, until the next Standby, if the MPC falls back.
     static constexpr float MPC_MAX_SETPOINT_C = 110.0f; // above: steam, the MPC plans nothing
+    static constexpr float MPC_DISAGREE_C = 3.0f;       // reading vs the model's expectation...
+    static constexpr int MPC_DISAGREE_S = 30;           // ...for this long: back to the PID until the next Standby
+    float mpcDuty = 0.0f;
+    bool mpcFellBack = false;
+    int mpcDisagreeS = 0;
     static constexpr float MPC_STEAM_LEARN_HOLD_S = 120.0f; // loss learning held this long after steam
     std::atomic<uint8_t> brewControl{0};
     float mpcSmoothing = 0.0f;

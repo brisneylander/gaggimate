@@ -424,7 +424,7 @@ msgid "Alt Relay / SSR2 Function"
 msgstr "Função do relé alternativo / SSR2"
 
 #: src/pages/Settings/tabs/BrewControlSection.jsx
-msgid "An experimental model-predictive controller with a model of the Rancilio Silvia runs next to this heater and reports what it would do (shown to the logger as mw, mp, ml). The heater itself is unchanged."
+msgid "An experimental model-predictive controller with a model of the Rancilio Silvia. In shadow it runs next to this heater and reports what it would do (shown to the logger as mw, mp, ml). In control it heats the brew boiler through the same safety checks; steam stays on the PID, and if the model and the reading disagree by over 3 °C for 30 s the PID takes over until the next Standby."
 msgstr ""
 
 #: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
@@ -2793,6 +2793,10 @@ msgstr "Importando"
 msgid "Importing shot or profile"
 msgstr "Importando extração ou perfil"
 
+#: src/pages/Settings/tabs/BrewControlSection.jsx
+msgid "In control (experimental): the MPC heats the brew boiler"
+msgstr ""
+
 #. placeholder {0}: inUse.name
 #: src/pages/Settings/tabs/MachineProfilePicker.jsx
 msgid "In use: {0}"
@@ -3336,7 +3340,7 @@ msgid "Mode Selector"
 msgstr "Seletor de modo"
 
 #: src/pages/Settings/tabs/BrewControlSection.jsx
-msgid "Model-Predictive Control (shadow)"
+msgid "Model-Predictive Control"
 msgstr ""
 
 #: src/pages/Settings/tabs/PhysicalButtonsSection.jsx
@@ -3383,7 +3387,7 @@ msgid "Moving-window length (samples) used for slope estimation. Larger values s
 msgstr "Tamanho da janela móvel (em amostras) usada para estimar a inclinação. Valores maiores suavizam a quantização do MAX31855, mas atrasam a detecção da inflexão. 6 é o ponto ideal."
 
 #: src/pages/Settings/tabs/BrewControlSection.jsx
-msgid "MPC shadow"
+msgid "MPC"
 msgstr ""
 
 #: src/pages/Settings/tabs/BrewControlSection.jsx
@@ -3761,10 +3765,6 @@ msgstr "Ao desativar o vapor (s)"
 #: src/app/MachineSetup.jsx
 msgid "On this network"
 msgstr "Nesta rede"
-
-#: src/pages/Settings/tabs/BrewControlSection.jsx
-msgid "On: compute and log alongside, no control"
-msgstr ""
 
 #: src/pages/ShotAnalyzer/components/library/libraryImport.js
 msgid "Only profile files can be imported in the profile field."
@@ -5281,6 +5281,10 @@ msgstr "Configurações salvas. Falha de temperatura detectada. Verifique se os 
 #: src/utils/machineProfiles.js
 msgid "Settings saved. Temperature fault detected. Check the temperature sensor and its connection. Restart the controller and retry Apply Preset."
 msgstr "Configurações salvas. Falha de temperatura detectada. Verifique o sensor de temperatura e sua conexão. Reinicie o controlador e tente Aplicar predefinição novamente."
+
+#: src/pages/Settings/tabs/BrewControlSection.jsx
+msgid "Shadow: compute and log alongside, no control"
+msgstr ""
 
 #: src/pages/ShotAnalyzer/components/shotChart/controls/chartReplayControls.jsx
 msgid "Share"

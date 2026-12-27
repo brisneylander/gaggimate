@@ -254,7 +254,7 @@ void Settings::setWarmupIntegralZoneC(float value) {
 }
 void Settings::setGroupAfterBoost(bool value) { groupAfterBoost.set(value); }
 
-void Settings::setBrewControl(int mode) { brewControl.set(std::clamp(mode, 0, 1)); }
+void Settings::setBrewControl(int mode) { brewControl.set(std::clamp(mode, 0, 2)); }
 
 void Settings::setMpcSmoothing(float smoothing) { mpcSmoothing.set(std::clamp(smoothing, 0.0f, 1000.0f)); }
 void Settings::setBoostMarginC(float value) { boostMarginC.set(lag_limits::clampOrOff(value, lag_limits::BOOST_MARGIN_C)); }

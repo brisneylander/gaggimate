@@ -297,6 +297,18 @@ void Heater::loopPid() {
         simplePid->setDisturbanceFeedforward(0.0f, 0.0f);
     }
 
+    // MPC in control (brew_control 2): it sets the heater once a second; the safety layer still checks every output.
+    // The PID is held reset meanwhile so it takes over cleanly (steam, fallback).
+    if (mpcInControl()) {
+        if (tickMpc(true) && mpcInControl()) {
+            output = mpcDuty * TUNER_OUTPUT_SPAN;
+            checkSafety(pumpFlowRate != nullptr && *pumpFlowRate > 0.01f);
+            plot(output, 1.0f, 1);
+        }
+        simplePid->reset();
+        return;
+    }
+
     // Now run PID with proper feedforward integrated
     const float integralBefore = simplePid->getIntegralState();
     bool pidUpdated = simplePid->update();
@@ -514,8 +526,12 @@ void Heater::loopTask(void *arg) {
 }
 
 void Heater::setBrewControl(uint32_t mode, float smoothing) {
-    brewControl = mode > 0 ? 1 : 0;
+    brewControl = static_cast<uint8_t>(mode <= 2 ? mode : 0);
     mpcSmoothing = smoothing;
+}
+
+bool Heater::mpcInControl() const {
+    return brewControl.load() == 2 && !mpcFellBack && mpcEstimator && mpcController && setpoint < MPC_MAX_SETPOINT_C;
 }
 
 // MPC shadow: once a second, the estimator takes the reading and the duty this heater applied over the second just
@@ -545,15 +561,29 @@ bool Heater::tickMpc(bool heaterOn) {
     if (setpoint >= MPC_MAX_SETPOINT_C)
         mpcEstimator->pauseLearning(MPC_STEAM_LEARN_HOLD_S);
     mpcEstimator->update(temperature, applied, flow);
-    float duty = 0.0f;
-    if (heaterOn && setpoint < MPC_MAX_SETPOINT_C) {
-        duty = mpcController->update(*mpcEstimator, setpoint, &flow, 1);
+    const uint8_t mode = brewControl.load();
+    mpcDisagreeS = std::fabs(mpcEstimator->innovation()) > MPC_DISAGREE_C ? mpcDisagreeS + 1 : 0;
+    if (mode == 2 && !mpcFellBack && mpcDisagreeS >= MPC_DISAGREE_S) {
+        mpcFellBack = true;
+        simplePid->reset();
+        ESP_LOGW(LOG_TAG, "MPC: reading and model disagree by %.1f °C for %d s, back to the PID until Standby",
+                 mpcEstimator->innovation(), mpcDisagreeS);
+    }
+    if (!heaterOn) {
+        // Standby: the next warm-up starts afresh (and gives the MPC control again after a fallback).
+        mpcFellBack = false;
+        mpcDisagreeS = 0;
+        mpcController->reset(0.0f);
+        mpcDuty = 0.0f;
+    } else if (setpoint < MPC_MAX_SETPOINT_C) {
+        mpcDuty = mpcController->update(*mpcEstimator, setpoint, &flow, 1);
     } else {
+        mpcDuty = 0.0f;
         mpcController->reset(applied);
     }
     reportWater = mpcEstimator->controlledC();
-    reportDuty = duty * 100.0f;
+    reportDuty = mpcDuty * 100.0f;
     reportLoss = mpcEstimator->extraLossW();
-    reportMode = 1;
+    reportMode = mode == 1 ? 1 : (mpcFellBack || setpoint >= MPC_MAX_SETPOINT_C ? 3 : 2);
     return true;
 }

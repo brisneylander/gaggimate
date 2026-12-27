@@ -416,7 +416,7 @@ msgid "Alt Relay / SSR2 Function"
 msgstr "Alt リレー / SSR2 の機能"
 
 #: src/pages/Settings/tabs/BrewControlSection.jsx
-msgid "An experimental model-predictive controller with a model of the Rancilio Silvia runs next to this heater and reports what it would do (shown to the logger as mw, mp, ml). The heater itself is unchanged."
+msgid "An experimental model-predictive controller with a model of the Rancilio Silvia. In shadow it runs next to this heater and reports what it would do (shown to the logger as mw, mp, ml). In control it heats the brew boiler through the same safety checks; steam stays on the PID, and if the model and the reading disagree by over 3 °C for 30 s the PID takes over until the next Standby."
 msgstr ""
 
 #: src/components/PumpFlowCalibration/usePumpFlowCalibration.js
@@ -2785,6 +2785,10 @@ msgstr "インポート中"
 msgid "Importing shot or profile"
 msgstr "ショットまたはプロファイルをインポート中"
 
+#: src/pages/Settings/tabs/BrewControlSection.jsx
+msgid "In control (experimental): the MPC heats the brew boiler"
+msgstr ""
+
 #. placeholder {0}: inUse.name
 #: src/pages/Settings/tabs/MachineProfilePicker.jsx
 msgid "In use: {0}"
@@ -3328,7 +3332,7 @@ msgid "Mode Selector"
 msgstr "モード選択"
 
 #: src/pages/Settings/tabs/BrewControlSection.jsx
-msgid "Model-Predictive Control (shadow)"
+msgid "Model-Predictive Control"
 msgstr ""
 
 #: src/pages/Settings/tabs/PhysicalButtonsSection.jsx
@@ -3375,7 +3379,7 @@ msgid "Moving-window length (samples) used for slope estimation. Larger values s
 msgstr "傾き推定に使う移動ウィンドウの長さ（サンプル数）。値を大きくすると MAX31855 の量子化が平滑化されますが、変曲点の検出が遅れます。6 が最適です。"
 
 #: src/pages/Settings/tabs/BrewControlSection.jsx
-msgid "MPC shadow"
+msgid "MPC"
 msgstr ""
 
 #: src/pages/Settings/tabs/BrewControlSection.jsx
@@ -3753,10 +3757,6 @@ msgstr "スチーム解除時 (s)"
 #: src/app/MachineSetup.jsx
 msgid "On this network"
 msgstr "このネットワーク上"
-
-#: src/pages/Settings/tabs/BrewControlSection.jsx
-msgid "On: compute and log alongside, no control"
-msgstr ""
 
 #: src/pages/ShotAnalyzer/components/library/libraryImport.js
 msgid "Only profile files can be imported in the profile field."
@@ -5273,6 +5273,10 @@ msgstr "設定を保存しました。温度異常を検出しました。抽出
 #: src/utils/machineProfiles.js
 msgid "Settings saved. Temperature fault detected. Check the temperature sensor and its connection. Restart the controller and retry Apply Preset."
 msgstr "設定を保存しました。温度異常を検出しました。温度センサーとその接続を確認してください。コントローラーを再起動し、プリセットの適用をもう一度行ってください。"
+
+#: src/pages/Settings/tabs/BrewControlSection.jsx
+msgid "Shadow: compute and log alongside, no control"
+msgstr ""
 
 #: src/pages/ShotAnalyzer/components/shotChart/controls/chartReplayControls.jsx
 msgid "Share"

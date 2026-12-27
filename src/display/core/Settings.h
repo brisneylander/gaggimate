@@ -655,7 +655,7 @@ class Settings {
     Property<float> boostMarginC{registry, "lc_bm", 0.0f};        // heat-up boost stop margin (°C), 0 = 5
     Property<float> warmupIntegralZoneC{registry, "lc_wz", 0.0f}; // integral zone until the setpoint is reached (°C)
     Property<bool> groupAfterBoost{registry, "lc_gb", false};     // count the group head from the boost's end
-    Property<int> brewControl{registry, "bctl", 0};               // MPC shadow: 0 off, 1 on
+    Property<int> brewControl{registry, "bctl", 0};               // MPC: 0 off, 1 shadow, 2 in control
     Property<float> mpcSmoothing{registry, "mpsm", 0.0f};         // MPC smoothing, 0 = default
     Property<float> integralHoldS{registry, "lc_ih", 0.0f};       // integral pause after water stops (s), 0 = dead time
     Property<float> groupCoupling{registry, "lc_gk", 0.0f};       // group head estimate: water to group coupling (W/°C)

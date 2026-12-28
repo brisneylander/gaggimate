@@ -113,7 +113,7 @@ class BrewMpcEstimator {
                     s += FP[i][k] * F[j][k];
                 Pn[i][j] = s;
             }
-        const float drawW = u.flow * WATER_J_PER_ML_K * (base[1] - m.inletC);
+        const float drawW = drawScale * u.flow * WATER_J_PER_ML_K * (base[1] - m.inletC);
         const float flowErrC = flowShare * drawW * TICK_S / m.waterJPerK;
         Pn[0][0] += nodeVar;
         Pn[1][1] += nodeVar + flowErrC * flowErrC;
@@ -236,6 +236,13 @@ class BrewMpcEstimator {
 
     const BrewMpcModel &model() const { return m; }
 
+    // The water drawn in: the tank's temperature as the machine knows it, and the share of the pump model's flow that
+    // really cools the boiler. The fitted inletC stands for both at once, for runs without a puck (see SHOT_DRAW_SCALE).
+    void setDraw(float inletC, float scale) {
+        m.inletC = inletC;
+        drawScale = scale;
+    }
+
   private:
     struct Input {
         float duty, flow;
@@ -259,7 +266,7 @@ class BrewMpcEstimator {
         const float qHeat = heaterDuty * m.heaterW;
         const float hc = m.headJPerK + (u.portafilter ? m.portafilterJPerK : 0.0f);
         for (int s = 0; s < SUBSTEPS; ++s) {
-            const float draw = u.flow * WATER_J_PER_ML_K * (w - m.inletC);
+            const float draw = drawScale * u.flow * WATER_J_PER_ML_K * (w - m.inletC);
             const float wall = m.wallWPerK * (b - w);
             const float toHead = m.headWPerK * (w - h);
             const float qb = m.heaterAt == MpcNode::Body ? qHeat : 0.0f;
@@ -296,6 +303,7 @@ class BrewMpcEstimator {
     }
 
     BrewMpcModel m;
+    float drawScale = 1.0f;
     int delayS = 0, heaterDelayS = 0;
     float z[N] = {}, now[N] = {}, P[N][N] = {};
     Input hist[MAX_HISTORY] = {};

@@ -255,8 +255,7 @@ static Result run(Ctl ctl, const Truth &tr, float sp, float start, int seconds, 
                 plan[k] = flow(t + k);
             duty = mpc.update(est, sp, plan, BrewMpcController::HORIZON_S);
         } else {
-            const float now = flow(t > 0 ? t - 1 : 0); // only the flow seen so far, held
-            duty = mpc.update(est, sp, &now, 1);
+            duty = mpc.updateHeldFlow(est, sp, flow(t > 0 ? t - 1 : 0)); // only the flow seen so far
         }
         const float f = flow(t);
         for (int k = 0; k < 4; ++k)
@@ -364,10 +363,78 @@ static void test_shot() {
     }
 }
 
+// Real shot shapes (La Simona, Dec 2026) on a boiler with a 28 °C tank that draws more or less than the pump model says.
+// As in the firmware: the tank estimate and SHOT_DRAW_SCALE go to the estimator, the flow is only what was seen so far.
+// `old`: as La Simona 22 had it (fitted inlet, flow held for the whole horizon).
+struct Shot {
+    const char *name;
+    int s1;
+    float f1;
+    int s2;
+    float f2;
+    float at(int t) const { return t < 0 ? 0.0f : (t < s1 ? f1 : (t < s1 + s2 ? f2 : 0.0f)); }
+    int length() const { return s1 + s2; }
+};
+struct AfterShot {
+    float dip = 0, peak = -99, firstDuty = 0;
+};
+static AfterShot runShot(const Shot &shot, float drawShare, bool old, float start = 99.0f, float sp = 99.0f) {
+    BrewMpcModel real = BREW_MODEL_SILVIA;
+    real.inletC = 28.0f;
+    BrewMpcPlant plant(real);
+    BrewMpcEstimator est(BREW_MODEL_SILVIA);
+    if (!old)
+        est.setDraw(28.0f, SHOT_DRAW_SCALE);
+    BrewMpcController mpc;
+    float duty = plant.settle(start) / real.heaterW;
+    est.reset(start, false);
+    mpc.reset(duty);
+    AfterShot r;
+    for (int t = start == sp ? -300 : 0; t < 240; ++t) {
+        const float flow = shot.at(t - 1);
+        est.update(std::floor(plant.reading() * 4.0f) / 4.0f, duty, flow);
+        duty = old ? mpc.update(est, sp, &flow, 1) : mpc.updateHeldFlow(est, sp, flow);
+        for (int k = 0; k < 4; ++k)
+            plant.step(duty, shot.at(t) * drawShare);
+        if (t >= 0 && t < shot.length()) {
+            r.dip = std::fmin(r.dip, plant.waterC() - sp);
+            r.firstDuty = std::fmax(r.firstDuty, duty);
+        } else if (t >= shot.length())
+            r.peak = std::fmax(r.peak, plant.reading() - sp);
+    }
+    return r;
+}
+
+static void test_no_overshoot_after_a_shot() {
+    const Shot shots[] = {{"16 s, 70 ml", 16, 4.4f, 0, 0}, {"26 s, 77 ml", 6, 4.2f, 20, 2.6f}, {"5 s flush", 5, 6.0f, 0, 0}};
+    float worstOld = 0;
+    for (const Shot &s : shots)
+        for (float share : {0.85f, 0.92f, 1.0f}) {
+            const AfterShot o = runShot(s, share, true), n = runShot(s, share, false);
+            printf("after shot  %-12s draw x%.2f  La Simona 22: dip %+.1f peak %+.1f °C | now: dip %+.1f peak %+.1f °C\n", s.name,
+                   share, o.dip, o.peak, n.dip, n.peak);
+            worstOld = std::fmax(worstOld, o.peak);
+            TEST_ASSERT_TRUE(n.peak < 1.0f);
+            TEST_ASSERT_TRUE(n.dip > o.dip - 0.5f); // the shorter guess costs little during the shot
+        }
+    TEST_ASSERT_TRUE(worstOld > 4.0f); // the simulator shows the overshoot the machine had
+}
+
+// Flushing the boiler down after steaming: far above the target, the heater stays off while the water runs.
+static void test_flush_after_steam_keeps_heater_off() {
+    const Shot flush = {"flush", 6, 5.6f, 0, 0};
+    const AfterShot o = runShot(flush, 0.92f, true, 116.0f, 99.0f), n = runShot(flush, 0.92f, false, 116.0f, 99.0f);
+    printf("after steam flush at +17 °C: highest duty La Simona 22 %.0f %%, now %.0f %%\n", o.firstDuty * 100, n.firstDuty * 100);
+    TEST_ASSERT_TRUE(o.firstDuty > 0.5f);
+    TEST_ASSERT_TRUE(n.firstDuty < 0.01f);
+}
+
 int main(int, char **) {
     UNITY_BEGIN();
     RUN_TEST(test_cold_start);
     RUN_TEST(test_pid_calibration);
     RUN_TEST(test_shot);
+    RUN_TEST(test_no_overshoot_after_a_shot);
+    RUN_TEST(test_flush_after_steam_keeps_heater_off);
     return UNITY_END();
 }

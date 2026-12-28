@@ -560,6 +560,7 @@ bool Heater::tickMpc(bool heaterOn) {
     // MPC_STEAM_LEARN_HOLD_S after, while the boiler comes back down to brew temperature.
     if (setpoint >= MPC_MAX_SETPOINT_C)
         mpcEstimator->pauseLearning(MPC_STEAM_LEARN_HOLD_S);
+    mpcEstimator->setDraw(incomingWaterTemp, mpc::SHOT_DRAW_SCALE); // the display's tank estimate, sent as it changes
     mpcEstimator->update(temperature, applied, flow);
     const uint8_t mode = brewControl.load();
     mpcDisagreeS = std::fabs(mpcEstimator->innovation()) > MPC_DISAGREE_C ? mpcDisagreeS + 1 : 0;
@@ -576,7 +577,7 @@ bool Heater::tickMpc(bool heaterOn) {
         mpcController->reset(0.0f);
         mpcDuty = 0.0f;
     } else if (setpoint < MPC_MAX_SETPOINT_C) {
-        mpcDuty = mpcController->update(*mpcEstimator, setpoint, &flow, 1);
+        mpcDuty = mpcController->updateHeldFlow(*mpcEstimator, setpoint, flow);
     } else {
         mpcDuty = 0.0f;
         mpcController->reset(applied);

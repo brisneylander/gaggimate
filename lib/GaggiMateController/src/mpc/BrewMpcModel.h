@@ -43,6 +43,11 @@ constexpr float WATER_J_PER_ML_K = 4.18f;  // heat to warm 1 ml of water by 1 K
 constexpr int MAX_PROBE_DEAD_STEPS = 160;  // 40 s
 constexpr int MAX_HEATER_DEAD_STEPS = 160; // 40 s
 
+// Share of the pump model's flow that cools the boiler in a shot, with the tank at the display's estimate. Forecasting
+// 12 logged shots and flushes (La Simona, 20-27 Dec 2026) from their first second with the logged heater and flow, the
+// fitted 17.7 °C inlet ended 2.6 °C too cold on average; a 28 °C tank needs ~0.92 to end level.
+constexpr float SHOT_DRAW_SCALE = 0.92f;
+
 // Rancilio Silvia V4 (230 V, 1100 W, factory boiler insulation), fitted to tools/silvia-data by
 // scripts/fit_mpc_model.py: heater into a small element node, sensor on the water. Fit 0.94 °C rms on five cold
 // starts, 0.80 °C on six held-back warm PID Calibration runs. headJPerK varies ±250 J/K between runs (the portafilter

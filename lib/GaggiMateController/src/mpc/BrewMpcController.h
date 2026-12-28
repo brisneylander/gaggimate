@@ -75,6 +75,19 @@ class BrewMpcController {
         return lastDuty;
     }
 
+    // With no plan from the profile: the flow now goes on for FLOW_HOLD_S, then stops. Heat put in for water that is never
+    // drawn can't be taken out again, while heat for water that is still to come is only a few seconds late, so the short
+    // guess is the safe one. Holding the flow for the whole horizon ran the heater flat out through every shot and left
+    // the boiler 4-5.5 °C hot after it (La Simona 22, 27-28 Dec 2026).
+    static constexpr int FLOW_HOLD_S = 3;
+    float updateHeldFlow(const BrewMpcEstimator &est, float setpointC, float flowMlS) {
+        float held[FLOW_HOLD_S + 1];
+        for (int k = 0; k < FLOW_HOLD_S; ++k)
+            held[k] = flowMlS;
+        held[FLOW_HOLD_S] = 0.0f; // held for the rest of the horizon
+        return update(est, setpointC, held, FLOW_HOLD_S + 1);
+    }
+
     // Forget the last plan (a new warm-up, or after the PID had control).
     void reset(float duty = 0.0f) {
         for (float &p : plan)
